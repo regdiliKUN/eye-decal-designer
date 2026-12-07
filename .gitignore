@@ -1,0 +1,35 @@
+# build output (the exe is attached to GitHub Releases)
+dist/
+build/
+build.log
+__pycache__/
+*.pyc
+# test output
+tests/_gui_shot.png
+ai_test/*.ai
+ai_test/*.png
+ai_test/*.svg
+ai_test/*.json
+ai_test/result*.txt
+vmtest/*.txt
+vmtest/repro/
+vmtest/scenarios/__pycache__/
+# private working notes / third-party originals
+计划.md
+Draw-Lagoon-eye.jsx
+tests/_*.png
+tests/_*.svg
+# machine-specific VM housekeeping (auto-logon, reboots, agent restarts) and one-off probes
+vmtest/autologon_reboot.ps1
+vmtest/prereboot.ps1
+vmtest/restart_agent.ps1
+vmtest/sessions.ps1
+vmtest/lastinput.ps1
+vmtest/diag*.ps1
+vmtest/quiet_guest.ps1
+vmtest/cleanup.ps1
+vmtest/wait_*.py
+ai_test/grad_probe*.py
+ai_test/stress.py
+ai_test/svg_route.py
+ai_test/grad_test.py
