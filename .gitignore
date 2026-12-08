@@ -37,3 +37,4 @@ ai_test/grad_test.py
 .keys_rid
 .robust_rid
 vmtest/close_ai.ps1
+.v24_rid

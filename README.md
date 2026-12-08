@@ -17,6 +17,7 @@ Illustrator-style pen, colour with fills, gradients and strokes, and export at r
 - **吸管取原色**：默认取参考图原始像素，不受参考图透明度、上面画的形状影响；对照窗里也能吸。吸管只把颜色放进色块，用油漆桶点形状才上色
 - **拖拽导入**：图片直接拖进窗口就成为参考图；Ctrl+点击取消选中、Ctrl 临时选择工具，和 Illustrator 一样
 - **油漆桶、线性/径向渐变、描边**（粗细、端点、拐角）、形状/图层不透明度、图层剪切
+- **不怕崩溃**：每分钟自动保存，异常退出后下次打开可恢复；记住窗口布局、文件夹、导出选项，有“最近打开”
 - **保存为 SVG**：普通矢量图，Illustrator、浏览器都能直接打开，用本软件打开还能接着改
 - **导出**：PNG（DPI、出血、镜像、白底层）、PDF（矢量、真实尺寸）、纯净 SVG、Illustrator 脚本 .jsx；
   本机装了 Illustrator 时可直接生成 .ai（图层、渐变位置、剪切、隐藏都保留，已在 Illustrator 2026 实测）
@@ -48,7 +49,7 @@ python -m PyInstaller --noconfirm --windowed --name 眼贴设计器 --icon eyede
 ## 测试
 
 - `tests/test_core.py`、`tests/test_gui.py`：离屏测试（Qt offscreen，不动真实鼠标）。部分用例会用到作者本机的参考图路径，换机器需要改 `REF`。
-- `vmtest/`：在 VMware 测试虚拟机里用**真实鼠标键盘**跑的界面测试框架（13 组 892 项检查，含完整工作流、全部菜单快捷键、健壮性压力），说明见 `vmtest/README_agents.md`。
+- `vmtest/`：在 VMware 测试虚拟机里用**真实鼠标键盘**跑的界面测试框架（14 组约 910 项检查，含完整工作流、全部菜单快捷键、健壮性压力），说明见 `vmtest/README_agents.md`。
   应用里的 `eyedecal/testhook.py` 只在设置了环境变量 `EYEDECAL_TESTHOOK` 时启用，只读状态，不改文档。
 - `ai_test/run_ai_test.py`：用本机 Illustrator 打开导出的 .ai，逐项读回并和本软件渲染逐像素对比。
 

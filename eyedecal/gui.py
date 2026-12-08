@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication
                                QSlider, QSpinBox, QStackedWidget, QTableWidget, QTableWidgetItem, QToolBar,
                                QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from . import core, icons
+from . import core, icons, prefs
 
 APP = "眼贴设计器"
 HANDLE_PX = 5
@@ -276,6 +276,9 @@ class Canvas(QGraphicsView):
         if k == Qt.Key_Escape:
             w.deselect()
             return
+        if Qt.Key_0 <= k <= Qt.Key_9 and not (e.modifiers() & (Qt.ControlModifier | Qt.AltModifier | Qt.ShiftModifier)):
+            if w.set_opacity_key(k - Qt.Key_0):
+                return
         if k in (Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down):
             step = 0.1 if e.modifiers() & Qt.ShiftModifier else 0.01
             dx = {Qt.Key_Left: -step, Qt.Key_Right: step}.get(k, 0)
@@ -619,7 +622,7 @@ class CompareView(QGraphicsView):
     def mousePressEvent(self, e):
         if e.button() == Qt.LeftButton and self.picking(e.modifiers()) and not self.image.isNull():
             p = self.item.mapFromScene(self.mapToScene(e.position().toPoint()))
-            col = image_color(self.image, p.x(), p.y())
+            col = image_color(self.image, p.x(), p.y(), self.win.sample_r)
             if col is not None:
                 self.win.load_swatch(col.name())
                 self.win.st_tip.setText("从对照窗吸到 %s（原图颜色）" % col.name())
@@ -802,7 +805,9 @@ class MainWindow(QMainWindow):
         self._live = False
         self._loaded = {}
         self.clipboard = []
-        self.export_opts = {}
+        self.prefs = prefs.Prefs()
+        self.export_opts = self.prefs.get_json("export_opts", {}) or {}
+        self.sample_r = int(self.prefs.get("sample_r", 1))
         self._ref_items = []
         self._img_cache = {}
         self._building = False
@@ -828,9 +833,106 @@ class MainWindow(QMainWindow):
         self.statusBar().addWidget(self.st_tip, 1)
         self.statusBar().addPermanentWidget(self.st_pos)
         QApplication.instance().installEventFilter(self)
+        # remembered options
+        self.pick_from_ref = self.prefs.get_bool("pick_from_ref", True)
+        self.act_pick_ref.setChecked(self.pick_from_ref)
+        self.scale_strokes = self.prefs.get_bool("scale_strokes", False)
+        self.act_scale_strokes.setChecked(self.scale_strokes)
+        for r, a in self.sample_actions.items():
+            a.setChecked(r == self.sample_r)
+        geo, state = self.prefs.get("geometry"), self.prefs.get("window_state")
+        if geo is not None:
+            self.restoreGeometry(geo)
+        if state is not None:
+            self.restoreState(state)
+        # crash-recovery autosave
+        self.autosave = prefs.Autosave()
+        self.autosave_timer = QTimer(self)
+        self.autosave_timer.setInterval(prefs.autosave_interval_ms())
+        self.autosave_timer.timeout.connect(self.autosave_tick)
+        self.autosave_timer.start()
         self.set_tool("select")
         self.refresh_all()
         QTimer.singleShot(0, self.fit_view)
+
+    # ------------------------------------------------------------ autosave / recovery / recent files
+    def autosave_tick(self):
+        if not self.dirty or self.pen_id is not None or self._depth:
+            return
+        try:
+            if self.autosave.write(core, self.doc, self.snapshot(), self.path):
+                self.st_pos.setToolTip("自动保存于 %s" % __import__("time").strftime("%H:%M:%S"))
+        except Exception:
+            pass                                   # never interrupt the user over an autosave problem
+
+    def offer_recovery(self):
+        """At start-up: an autosave left by an instance that did not exit normally can be restored."""
+        orphans = self.autosave.orphans()
+        if not orphans:
+            return False
+        m = orphans[0]
+        src = m.get("path") or "未保存的新文件"
+        r = QMessageBox.question(self, APP, "上次眼贴设计器没有正常退出。\n找到自动保存的设计（%s，%s）。\n要恢复吗？" % (src, m.get("time", "")),
+                                 QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
+        restored = False
+        if r == QMessageBox.Yes:
+            try:
+                d = core.load(m["svg"])
+                self.doc = d
+                self.reset_after_open(m.get("path"))
+                self.dirty = True
+                self.update_title()
+                self.st_tip.setText("已恢复自动保存的设计（%s）；记得保存" % m.get("time", ""))
+                restored = True
+            except Exception as e:
+                QMessageBox.warning(self, APP, "恢复失败：%s" % e)
+        for o in orphans:
+            prefs.Autosave.discard(o)
+        return restored
+
+    def fill_recent_menu(self):
+        self.recent_menu.clear()
+        lst = self.prefs.recent()
+        if not lst:
+            a = self.recent_menu.addAction("（没有）")
+            a.setEnabled(False)
+            return
+        for i, p in enumerate(lst):
+            a = self.recent_menu.addAction("&%d  %s" % (i + 1, p))
+            a.triggered.connect(lambda checked=False, q=p: self.open_recent(q))
+        self.recent_menu.addSeparator()
+        self.recent_menu.addAction("清空列表", lambda: (self.prefs.set_json("recent", []),))
+
+    def open_recent(self, p):
+        if not os.path.exists(p):
+            self.prefs.remove_recent(p)
+            QMessageBox.information(self, APP, "文件已经不在了，已从最近列表里去掉：\n" + p)
+            return
+        if self.maybe_save():
+            self.open_path(p)
+
+    def set_sample_size(self, r):
+        self.sample_r = r
+        self.prefs.set("sample_r", r)
+        self.st_tip.setText("吸管取样：%s" % {0: "单个像素", 1: "3×3 平均", 2: "5×5 平均"}[r])
+
+    def set_opacity_key(self, d):
+        """Photoshop habit: 1..9 = 10..90 %, 0 = 100 % for the selected reference or shapes."""
+        v = 100 if d == 0 else d * 10
+        if self.ref_ok(self.sel_ref) and not self.sel:
+            r = self.doc["references"][self.sel_ref]
+            self.change(lambda: r.__setitem__("opacity", v / 100.0))
+            self.st_tip.setText("参考图不透明度 %d%%" % v)
+            return True
+        shapes = self.targets()
+        if shapes:
+            def do():
+                for s in shapes:
+                    s["opacity"] = float(v)
+            self.change(do)
+            self.st_tip.setText("形状不透明度 %d%%" % v)
+            return True
+        return False
 
     # ------------------------------------------------------------ build UI
     def _act(self, menu, text, fn, sc=None, checkable=False, checked=False):
@@ -851,6 +953,8 @@ class MainWindow(QMainWindow):
         f = m.addMenu("文件(&F)")
         self._act(f, "新建…", self.new_doc, "Ctrl+N")
         self._act(f, "打开…", self.open_doc, "Ctrl+O")
+        self.recent_menu = f.addMenu("最近打开")
+        self.recent_menu.aboutToShow.connect(self.fill_recent_menu)
         self._act(f, "保存", self.save_doc, "Ctrl+S")
         self._act(f, "另存为…（SVG / PNG / PDF）", lambda: self.save_doc(True), "Ctrl+Shift+S")
         f.addSeparator()
@@ -880,6 +984,16 @@ class MainWindow(QMainWindow):
         e.addSeparator()
         self.act_pick_ref = self._act(e, "吸管取参考图原色（关掉则取屏幕上看到的颜色）", self.toggle_pick_source,
                                       checkable=True, checked=True)
+        sm = e.addMenu("吸管取样大小")
+        grp = QActionGroup(self)
+        self.sample_actions = {}
+        for r, text in ((0, "单个像素"), (1, "3×3 平均（默认）"), (2, "5×5 平均（照片有噪点时）")):
+            a = QAction(text, self)
+            a.setCheckable(True)
+            a.triggered.connect(lambda checked=False, k=r: self.set_sample_size(k))
+            grp.addAction(a)
+            sm.addAction(a)
+            self.sample_actions[r] = a
         o = m.addMenu("对象(&O)")
         self._act(o, "水平翻转", lambda: self.flip(True))
         self._act(o, "垂直翻转", lambda: self.flip(False))
@@ -2344,15 +2458,16 @@ class MainWindow(QMainWindow):
                     continue
                 inv, ok = core.qtransform(r["matrix"]).inverted()
                 q = inv.map(pt)
-                col = image_color(img, q.x(), q.y())
+                col = image_color(img, q.x(), q.y(), self.sample_r)
                 if col is not None:
                     return col, "参考图“%s”原色" % r["name"]
         self.view.no_overlay = True
-        img = self.view.viewport().grab(QRect(vpos.x() - 1, vpos.y() - 1, 3, 3)).toImage()
+        k = self.sample_r
+        img = self.view.viewport().grab(QRect(vpos.x() - k, vpos.y() - k, 2 * k + 1, 2 * k + 1)).toImage()
         self.view.no_overlay = False
         if img.isNull():
             return None, "画面"
-        return image_color(img, 1, 1), "屏幕上看到的颜色"
+        return image_color(img, k, k, k), "屏幕上看到的颜色"
 
     def pick_at(self, pt, vpos):
         col, src = self.sample(pt, vpos)
@@ -2387,9 +2502,11 @@ class MainWindow(QMainWindow):
 
     def toggle_pick_source(self):
         self.pick_from_ref = self.act_pick_ref.isChecked()
+        self.prefs.set("pick_from_ref", self.pick_from_ref)
 
     def toggle_scale_strokes(self):
         self.scale_strokes = self.act_scale_strokes.isChecked()
+        self.prefs.set("scale_strokes", self.scale_strokes)
 
     # ------------------------------------------------------------ colours / style
     def targets(self):
@@ -3039,8 +3156,10 @@ class MainWindow(QMainWindow):
             self.st_tip.setText("拖入了 %d 张参考图" % len(added))
 
     def import_reference(self):
-        paths, _ = QFileDialog.getOpenFileNames(self, "导入参考图（可多选：立绘、模型照片…）", "",
+        paths, _ = QFileDialog.getOpenFileNames(self, "导入参考图（可多选：立绘、模型照片…）", self.prefs.get("ref_dir", self.prefs.last_dir()),
                                                 "图片 (*.png *.jpg *.jpeg *.bmp *.webp *.tif *.tiff *.svg)")
+        if paths:
+            self.prefs.set("ref_dir", os.path.dirname(paths[0]))
         for p in paths:
             self.add_reference(p)
 
@@ -3156,6 +3275,9 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, e):
         if self.maybe_save():
+            self.prefs.set("geometry", self.saveGeometry())
+            self.prefs.set("window_state", self.saveState())
+            self.autosave.clear()
             e.accept()
         else:
             e.ignore()
@@ -3179,6 +3301,7 @@ class MainWindow(QMainWindow):
         self.set_edit(None)
         self.cur_layer = len(self.doc["layers"]) - 1
         self.undo_stack, self.redo_stack = [], []
+        self.autosave.clear()
         missing = [r["path"] for r in self.doc["references"] if not os.path.exists(r["path"])]
         self.refresh_all()
         QTimer.singleShot(0, self.fit_view)
@@ -3188,8 +3311,9 @@ class MainWindow(QMainWindow):
     def open_doc(self):
         if not self.maybe_save():
             return
-        p, _ = QFileDialog.getOpenFileName(self, "打开", "", "眼贴设计 SVG (*.svg);;旧版设计文件 (*.json);;所有文件 (*.*)")
+        p, _ = QFileDialog.getOpenFileName(self, "打开", self.prefs.last_dir(), "眼贴设计 SVG (*.svg);;旧版设计文件 (*.json);;所有文件 (*.*)")
         if p:
+            self.prefs.remember_dir(p)
             self.open_path(p)
 
     def open_path(self, p):
@@ -3204,6 +3328,8 @@ class MainWindow(QMainWindow):
             return False
         self.doc = d
         self.reset_after_open(p if p.lower().endswith(".svg") else None)
+        if p.lower().endswith(".svg"):
+            self.prefs.add_recent(p)
         return True
 
     def save_doc(self, ask=False):
@@ -3211,12 +3337,13 @@ class MainWindow(QMainWindow):
         self.live_end()
         p = self.path
         if ask or not p:
-            start = p or os.path.join(os.path.expanduser("~"), "Documents", "眼贴.svg")
+            start = p or os.path.join(self.prefs.last_dir(), "眼贴.svg")
             filters = ["眼贴设计 SVG：普通矢量图，能直接看图，也能用本软件再打开编辑 (*.svg)",
                        "PNG 图片（只导出图片，不能再编辑）(*.png)", "PDF（矢量，真实尺寸）(*.pdf)"]
             p, chosen = QFileDialog.getSaveFileName(self, "保存", start, ";;".join(filters))
             if not p:
                 return False
+            self.prefs.remember_dir(p)
             ext = os.path.splitext(p)[1].lower()
             by_filter = "png" if "*.png" in (chosen or "") else ("pdf" if "*.pdf" in (chosen or "") else "svg")
             if ext in (".png", ".pdf") or (ext != ".svg" and by_filter != "svg"):
@@ -3236,6 +3363,8 @@ class MainWindow(QMainWindow):
             return False
         self.path = p
         self.dirty = False
+        self.autosave.clear()
+        self.prefs.add_recent(p)
         self.update_title()
         self.st_tip.setText("已保存：%s（SVG 矢量图，Illustrator、浏览器都能打开）" % p)
         return True
@@ -3286,13 +3415,15 @@ class MainWindow(QMainWindow):
             return
         o = dlg.values()
         self.export_opts = o
-        base = os.path.splitext(self.path)[0] if self.path else os.path.join(os.path.expanduser("~"), "Documents", "眼贴")
+        self.prefs.set_json("export_opts", o)
+        base = os.path.splitext(self.path)[0] if self.path else os.path.join(self.prefs.last_dir(), "眼贴")
         filt = {"png": "PNG 图片 (*.png)", "pdf": "PDF (*.pdf)", "svg": "SVG (*.svg)", "ai": "Illustrator (*.ai)",
                 "jsx": "Illustrator 脚本 (*.jsx)"}[kind]
         suffix = "_导出" if kind == "svg" else ""
         p, _ = QFileDialog.getSaveFileName(self, "导出", base + suffix + "." + kind, filt)
         if not p:
             return
+        self.prefs.remember_dir(p)
         try:
             done = self.do_export(kind, p, o)
         except Exception as e:
@@ -3422,8 +3553,11 @@ def main():
     if hook:
         from . import testhook
         testhook.install(w, hook)
-    if len(sys.argv) > 1 and os.path.exists(sys.argv[1]):
-        w.open_path(sys.argv[1])
+    def start_up():
+        restored = w.offer_recovery()
+        if not restored and len(sys.argv) > 1 and os.path.exists(sys.argv[1]):
+            w.open_path(sys.argv[1])
+    QTimer.singleShot(300, start_up)
     sys.exit(app.exec())
 
 

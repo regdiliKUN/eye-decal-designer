@@ -4,6 +4,8 @@ import sys
 import tempfile
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+import tempfile as _tf
+os.environ.setdefault("EYEDECAL_TESTHOOK", _tf.mkdtemp(prefix="eyedecal_prefs_"))   # keep real settings untouched
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from PySide6.QtCore import QEvent, QPointF, QRect, Qt
@@ -565,6 +567,48 @@ w.fit_view()
 check(w.tool_actions["pen"].toolTip() == "钢笔工具（P）" and w.tool_actions["pen"].statusTip(),
       "tool buttons show a short name; details go to the status bar")
 w.set_tool("select")
+
+# ---------------------------------------------------------------- v2.4: digit opacity, sample size, autosave/recovery, recent
+import json as _json
+from eyedecal import prefs as _prefs
+w.doc = core.new_doc()
+w.reset_after_open(None)
+w.add_reference(REF)
+w.view.setFocus()
+QTest.keyClick(vp, Qt.Key_4)
+check(abs(w.doc["references"][0]["opacity"] - 0.4) < 1e-9, "key 4 sets the selected reference to 40 %")
+QTest.keyClick(vp, Qt.Key_0)
+check(abs(w.doc["references"][0]["opacity"] - 1.0) < 1e-9, "key 0 sets it back to 100 %")
+w.set_tool("ellipse")
+drag(2, 2, 4, 4)
+QTest.keyClick(vp, Qt.Key_7)
+check(abs(shapes()[-1]["opacity"] - 70) < 1e-9, "key 7 sets the selected shape to 70 %")
+w.set_sample_size(2)
+check(w.sample_r == 2 and w.prefs.get("sample_r") in (2, "2"), "sample size 5x5 is remembered")
+w.set_sample_size(1)
+w.autosave_tick()
+check(os.path.exists(w.autosave.svg) and core.has_metadata(w.autosave.svg), "autosave writes the dirty document")
+# a leftover autosave of a dead process is offered for recovery
+dead = os.path.join(w.autosave.dir, "autosave_99999.svg")
+core.save(w.doc, dead)
+with open(dead[:-4] + ".json", "w", encoding="utf-8") as f:
+    _json.dump({"path": None, "time": "t", "pid": 99999}, f)
+orph = w.autosave.orphans()
+check(len(orph) == 1 and orph[0]["pid"] == 99999, "a dead instance's autosave is found (own one is not)")
+class _Yes(gui.QMessageBox):
+    question = staticmethod(lambda *a, **k: gui.QMessageBox.Yes)
+_real = gui.QMessageBox
+gui.QMessageBox = _Yes
+try:
+    restored = w.offer_recovery()
+finally:
+    gui.QMessageBox = _real
+check(restored and w.dirty and len(shapes()) == 1 and not os.path.exists(dead), "recovery restores it (dirty) and removes the leftover")
+w.prefs.add_recent(REF)
+w.prefs.add_recent(REF)
+check(w.prefs.recent()[:1] == [os.path.normpath(REF)] and w.prefs.recent().count(os.path.normpath(REF)) == 1, "recent list: newest first, no duplicates")
+w.dirty = False
+w.autosave.clear()
 
 # ---------------------------------------------------------------- screenshot for a layout check
 w.dirty = False

@@ -229,8 +229,8 @@ def ops():
 
     # ---- 11. Ctrl+Shift+E -> PNG export dialog -> Cancel
     add(click(SA_C2, after=300), st("pre_exp"),
-        key("E", "ctrl+shift", after=1200), st("exp_dlg"),
-        click(W("dlg:取消"), after=600), st("exp_cancel"))
+        key("E", "ctrl+shift", after=2000), st("exp_dlg"),
+        click(W("dlg:取消"), after=1500), st("exp_cancel"))
 
     # ---- 12. save (dialog), edit, save again (silent), new, open with both references
     add(key("S", "ctrl", after=3000),

@@ -246,6 +246,10 @@ def state(win):
         "pick_preview": [win.pick_preview[0].x(), win.pick_preview[0].y(), win.pick_preview[1].name() if win.pick_preview[1] else None]
         if win.pick_preview else None,
         "maximized": win.isMaximized(),
+        "prefs": {"sample_r": getattr(win, "sample_r", None), "pick_from_ref": win.prefs.get_bool("pick_from_ref", True),
+                  "scale_strokes": win.prefs.get_bool("scale_strokes", False), "recent": win.prefs.recent(),
+                  "last_dir": win.prefs.get("last_dir"), "export_opts": win.prefs.get_json("export_opts", {}),
+                  "autosave_exists": os.path.exists(win.autosave.svg), "geometry_saved": win.prefs.get("geometry") is not None},
         "tooltip": QToolTip.text() if QToolTip.isVisible() else None,
         "status_message": win.statusBar().currentMessage(),
         "widgets": widgets(win),

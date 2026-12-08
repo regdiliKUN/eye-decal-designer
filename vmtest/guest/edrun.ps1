@@ -152,7 +152,13 @@ foreach ($op in $planObj.ops) {
             'wait' { Start-Sleep -Milliseconds ([int]$op.ms); L 'wait' $op.ms $null }
             'start' {
                 Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($APPDIR, [StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { try { $_.Kill(); $_.WaitForExit(5000) | Out-Null } catch { } }
-                Get-ChildItem $HOOK -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+                if ($op.keep) {
+                    # restart with the same settings / autosaves (tests of persistence and crash recovery)
+                    Get-ChildItem $HOOK -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'settings.ini' } | Remove-Item -Force -ErrorAction SilentlyContinue
+                } else {
+                    Get-ChildItem $HOOK -Recurse -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+                }
+                if ($op.autosave_sec) { $env:EYEDECAL_AUTOSAVE_SEC = [string]$op.autosave_sec } else { Remove-Item Env:\EYEDECAL_AUTOSAVE_SEC -ErrorAction SilentlyContinue }
                 $exe = Get-ChildItem $APPDIR -Filter '*.exe' | Select-Object -First 1
                 if (-not $exe) { throw ('no exe in ' + $APPDIR) }
                 $env:EYEDECAL_TESTHOOK = $HOOK
