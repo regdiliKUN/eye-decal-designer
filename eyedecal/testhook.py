@@ -13,7 +13,7 @@ import re
 
 from PySide6.QtCore import QPoint, QPointF, QRect, QTimer, Qt
 from PySide6.QtWidgets import (QAbstractButton, QAbstractItemView, QAbstractSpinBox, QApplication, QCheckBox, QComboBox,
-                               QDockWidget, QLineEdit, QMenu, QPushButton, QRadioButton, QSlider, QToolBar)
+                               QDockWidget, QLineEdit, QMenu, QPushButton, QRadioButton, QSlider, QToolBar, QToolTip)
 
 
 def install(win, folder):
@@ -246,6 +246,8 @@ def state(win):
         "pick_preview": [win.pick_preview[0].x(), win.pick_preview[0].y(), win.pick_preview[1].name() if win.pick_preview[1] else None]
         if win.pick_preview else None,
         "maximized": win.isMaximized(),
+        "tooltip": QToolTip.text() if QToolTip.isVisible() else None,
+        "status_message": win.statusBar().currentMessage(),
         "widgets": widgets(win),
     }
 

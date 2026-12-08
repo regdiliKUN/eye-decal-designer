@@ -141,6 +141,11 @@ def ops():
         {"op": "click", "at": CMP_PICK, "mods": "alt", "after": 300},
         _st("pick2"),
         {"op": "shot", "name": "pick2", "region": "window"},
+        # v2.3: the eyedropper only loads the swatch; fill the selected ellipse with the bucket
+        {"op": "key", "key": "K"},
+        {"op": "click", "at": mm(*ELL_C), "after": 300},
+        _st("pick2b"),
+        {"op": "key", "key": "V"},
         # --- reference list: click selects, checkbox hides
         {"op": "click", "at": W("ref:0")},
         _st("rl_sel"),
@@ -150,7 +155,7 @@ def ops():
         # --- props page: opacity slider drag = one undo step
         {"op": "click", "at": W("ref:0")},
         _st("op0"),
-        {"op": "drag", "from": W("r_opacity", 0.6), "to": W("r_opacity", 0.3), "after": 400},
+        {"op": "drag", "from": W("r_opacity", 0.985), "to": W("r_opacity", 0.3), "after": 400},
         _st("op1"),
         {"op": "shot", "name": "op1", "region": "canvas"},
         {"op": "key", "key": "Z", "mods": "ctrl"},
@@ -186,6 +191,11 @@ def ops():
         {"op": "click", "at": W("btn:refs:删除")},
         _st("del"),
         # --- View: outline mode (Ctrl+Shift+Y) and art half-opacity (menu)
+        # v2.3: references import opaque; the user sets 60 % (slider handle + PageDown x4) before the pixel checks
+        {"op": "click", "at": W("ref:0")},
+        {"op": "click", "at": W("r_opacity", 0.985), "after": 300},
+        {"op": "key", "key": "PGDN", "repeat": 4, "after": 1900},
+        {"op": "key", "key": "A", "mods": "ctrl+shift", "after": 300},
         _st("pxn"),
         {"op": "shot", "name": "pxn", "region": "canvas"},
         {"op": "key", "key": "Y", "mods": "ctrl+shift"},
@@ -349,7 +359,7 @@ def _windows_logs(r):
 # ================================================================== checks
 def check(r, ck):
     S_ = {n: r.s(n) for n in ("s0", "ell", "ellD", "imp", "h_move", "mv", "h_scale", "sc", "h_rot", "rot", "h_prop",
-                              "prop", "filemenu", "imp2", "pick1", "flip", "zoom", "selell", "after_alt", "pick2",
+                              "prop", "filemenu", "imp2", "pick1", "flip", "zoom", "selell", "after_alt", "pick2", "pick2b",
                               "rl_sel", "rl_hide", "op0", "op1", "op2", "lock", "lk_click", "lk_drag", "ul_sel",
                               "unlock", "desel", "ctrlsel", "desel2", "ctrldrag", "fit", "sel1", "del", "pxn", "outl",
                               "outl_off", "viewmenu", "half", "half_off")}
@@ -377,8 +387,8 @@ def check(r, ck):
        imp and [(x.get("name"), x.get("path")) for x in _refs(imp)])
     ck(_close(_mat(imp), M0, 1e-3) and abs((_mat(imp) or [0])[0] - S) < 1e-6,
        "import: reference fitted to the artboard (matrix [s,0,0,s,0.05,0], s=7/480)", _mat(imp))
-    ck(r0 is not None and abs(_get(r0, "opacity", default=-1) - 0.6) < 1e-6 and _get(r0, "visible") is True
-       and _get(r0, "locked") is False, "import: default opacity 0.6, visible, unlocked",
+    ck(r0 is not None and abs(_get(r0, "opacity", default=-1) - 1.0) < 1e-6 and _get(r0, "visible") is True
+       and _get(r0, "locked") is False, "import: opaque by default (v2.3), visible, unlocked",
        r0 and (r0.get("opacity"), r0.get("visible"), r0.get("locked")))
     ck(_get(imp, "sel_ref") == 0 and _get(imp, "sel") == [] and _get(imp, "page") == 2 and _get(imp, "tool") == "select",
        "import: new reference selected (sel_ref 0, props page 2, select tool)",
@@ -397,7 +407,7 @@ def check(r, ck):
     if c_ell is None or c_pup is None:
         ck(True, "OBSERVE: z-order pixel check skipped (screenshot/state/PIL missing)", (c_ell, c_pup))
     else:
-        ck(_rgb_close(c_pup, REF_COL), "z-order: reference drawn above the white artboard (pupil at 60%% ~ %s)" % (REF_COL,),
+        ck(_rgb_close(c_pup, ART_COL), "z-order: reference drawn above the white artboard (opaque pupil ~ %s)" % (ART_COL,),
            c_pup)
         ck(_rgb_close(c_ell, WHITE, 10), "z-order: art drawn above the reference (white ellipse stays white)", c_ell)
 
@@ -532,8 +542,8 @@ def check(r, ck):
 
     # ---------------- compare pick 2: selected shape
     se = g("selell")
-    ck(_get(se, "sel") == [eid] and _get(se, "sel_ref") is None and _solid(_get(se, "style", "fill"), "#ffffff")
-       and _delta(p1, se) == 0, "clicking the white ellipse selects it (reference deselected, style follows shape)",
+    ck(_get(se, "sel") == [eid] and _get(se, "sel_ref") is None
+       and _delta(p1, se) == 0, "clicking the white ellipse selects it (reference deselected; swatches keep the picked colour)",
        se and (se.get("sel"), se.get("sel_ref"), se.get("style"), _delta(p1, se)))
     aa = g("after_alt")
     ck(_get(aa, "sel") == [eid], "Alt press/release over the compare view keeps the shape selected", _get(aa, "sel"))
@@ -541,11 +551,14 @@ def check(r, ck):
        aa and {"popup": aa.get("popup"), "focus": aa.get("focus"), "active": aa.get("active_window")})
     p2 = g("pick2")
     ep2 = shape(p2, eid) if p2 and eid is not None else None
-    ck(_solid(_fill(ep2), PUPIL) and _solid(_get(p2, "style", "fill"), PUPIL),
-       "Alt+click in the (flipped, zoomed) compare view puts the original colour on the selected shape",
-       (_fill(ep2), _get(p2, "style", "fill")))
-    ck(_delta(se, p2) == 1 and _get(p2, "sel") == [eid], "compare pick into a shape is one undo step",
-       (_delta(se, p2), _get(p2, "sel")))
+    ck(_solid(_fill(ep2), "#ffffff") and _solid(_get(p2, "style", "fill"), PUPIL) and _delta(se, p2) == 0,
+       "Alt+click in the (flipped, zoomed) compare view puts the original colour into the swatch only (shape unchanged)",
+       (_fill(ep2), _get(p2, "style", "fill"), _delta(se, p2)))
+    p2b = g("pick2b")
+    ep2b = shape(p2b, eid) if p2b and eid is not None else None
+    ck(_solid(_fill(ep2b), PUPIL) and _delta(p2, p2b) == 1 and _get(p2b, "sel") == [eid],
+       "bucket click then fills the selected shape with the picked colour (one undo step)",
+       (_fill(ep2b), _delta(p2, p2b), _get(p2b, "sel")))
 
     # ---------------- reference list
     rs = g("rl_sel")
@@ -561,7 +574,7 @@ def check(r, ck):
 
     # ---------------- opacity slider
     o0, o1, o2 = g("op0"), g("op1"), g("op2")
-    ck(_get(o0, "sel_ref") == 0 and _get(o0, "props", "r_opacity") == 60, "props page shows the reference opacity 60",
+    ck(_get(o0, "sel_ref") == 0 and _get(o0, "props", "r_opacity") == 100, "props page shows the reference opacity 100",
        o0 and (o0.get("sel_ref"), _get(o0, "props", "r_opacity")))
     op = _get(_ref(o1, 0), "opacity")
     ck(op is not None and 0.10 <= op <= 0.50, "dragging the opacity slider lowers the reference opacity", op)
@@ -569,8 +582,8 @@ def check(r, ck):
        (_get(o1, "props", "r_opacity"), op))
     ck(_delta(o0, o1) == 1 and _get(o1, "redo") == 0, "the whole slider drag is ONE undo step",
        (_delta(o0, o1), _get(o1, "redo")))
-    ck(abs((_get(_ref(o2, 0), "opacity") or -1) - 0.6) < 1e-6 and _delta(o0, o2) == 0 and _get(o2, "redo") == 1
-       and _get(o2, "props", "r_opacity") == 60, "one Ctrl+Z restores opacity 0.6",
+    ck(abs((_get(_ref(o2, 0), "opacity") or -1) - 1.0) < 1e-6 and _delta(o0, o2) == 0 and _get(o2, "redo") == 1
+       and _get(o2, "props", "r_opacity") == 100, "one Ctrl+Z restores opacity 1.0",
        (_get(_ref(o2, 0), "opacity"), _delta(o0, o2), _get(o2, "redo"), _get(o2, "props", "r_opacity")))
 
     # ---------------- lock
@@ -624,9 +637,10 @@ def check(r, ck):
        dl and ([x.get("name") for x in _refs(dl)], dl.get("refs_list"), dl.get("sel_ref"), _delta(s1, dl)))
     ck(_get(dl, "cmp_items") == ["（不显示）", "art"] and _get(dl, "cmp_index") == 1,
        "compare combo updated after delete (still shows art)", dl and (dl.get("cmp_items"), dl.get("cmp_index")))
-    ck(_close(_mat(dl, 0), M0, 1e-3) and abs((_get(_ref(dl, 0), "opacity") or -1) - 0.6) < 1e-6,
-       "remaining reference: fitted, opacity 0.6 (precondition for the pixel checks)",
-       (_mat(dl, 0), _get(_ref(dl, 0), "opacity")))
+    pn = g("pxn")
+    ck(_close(_mat(pn, 0), M0, 1e-3) and abs((_get(_ref(pn, 0), "opacity") or -1) - 0.6) < 1e-6 and _get(pn, "sel_ref") is None,
+       "slider handle + PageDown x4 sets the remaining reference to exactly 60 % (precondition for the pixel checks)",
+       (_mat(pn, 0), _get(_ref(pn, 0), "opacity"), _get(pn, "sel_ref")))
 
     # ---------------- view toggles (+ pixels)
     pn, ol, oo, vm, hf, ho = g("pxn"), g("outl"), g("outl_off"), g("viewmenu"), g("half"), g("half_off")
@@ -638,7 +652,7 @@ def check(r, ck):
        "View -> 图稿半透明 toggles art opacity 0.5 / 1.0", (_get(hf, "art_opacity"), _get(ho, "art_opacity")))
     ck(POPUP_HALF[len("popup:"):] in (_get(vm, "popup", "items") or []), "View menu contains the half-opacity item",
        _get(vm, "popup", "items"))
-    ck(_get(ho, "undo") == _get(dl, "undo") and _get(ho, "undo") is not None, "view toggles do not touch the document",
+    ck(_get(ho, "undo") == _get(g("pxn"), "undo") and _get(ho, "undo") is not None, "view toggles do not touch the document",
        (_get(dl, "undo"), _get(ho, "undo")))
     px = {k: (_px(r, k, g(k), *ELL_C), _px(r, k, g(k), *PUPIL_ONLY)) for k in ("pxn", "outl", "half")}
     if any(v[0] is None or v[1] is None for v in px.values()):

@@ -136,7 +136,7 @@ def ops():
          {"op": "type", "text": REF_ART, "after": 400},
          {"op": "key", "key": "ENTER", "after": 1500},
          _st("imp"),
-         {"op": "drag", "from": W("r_opacity", 0.6), "to": W("r_opacity", 0.25), "after": 500},
+         {"op": "drag", "from": W("r_opacity", 0.985), "to": W("r_opacity", 0.25), "after": 1900},
          _st("fade"),
          {"op": "key", "key": "A", "mods": "ctrl+shift"},
          _st("desel"),
@@ -184,9 +184,17 @@ def ops():
          {"op": "key", "key": "I"},
          {"op": "click", "at": mm(*P_EYE), "after": 500},
          _st("pk2"),
+         {"op": "key", "key": "K"},                               # v2.3: fill with the bucket
+         {"op": "click", "at": mm(*S1_IN), "after": 300},
+         _st("pk2b"),
+         {"op": "key", "key": "I"},
          {"op": "click", "at": W("swatch:stroke"), "after": 300},
          {"op": "click", "at": mm(*P_EYE), "after": 500},
          _st("pk3"),
+         {"op": "key", "key": "K"},
+         {"op": "click", "at": mm(*S1_IN), "mods": "shift", "after": 300},
+         _st("pk3b"),
+         {"op": "key", "key": "I"},
          {"op": "click", "at": W("swatch:fill"), "after": 300},
          {"op": "click", "at": W("menu:edit"), "after": 500},
          _st("editmenu"),
@@ -631,8 +639,8 @@ def check(r, ck):
         r0 = refs[0] if refs else {}
         m = r0.get("matrix") if isinstance(r0, dict) else None
         ck(len(refs) == 1 and r0.get("name") == "art" and isinstance(m, list) and len(m) == 6
-           and all(abs(x - y) < 1e-3 for x, y in zip(m, M0)) and abs((r0.get("opacity") or 0) - 0.6) < 1e-6,
-           "Ctrl+I imports art.png fitted to the artboard at 60 %", refs)
+           and all(abs(x - y) < 1e-3 for x, y in zip(m, M0)) and abs((r0.get("opacity") or 0) - 1.0) < 1e-6,
+           "Ctrl+I imports art.png fitted to the artboard, opaque (v2.3)", refs)
         ck(_d(sx3, imp) == 1 and _get(imp, "sel_ref") == 0 and _get(imp, "page") == 2,
            "import: one undo step, reference selected (props page 2)", imp and (_d(sx3, imp), imp.get("sel_ref"), imp.get("page")))
         fd = g("fade")
@@ -732,19 +740,29 @@ def check(r, ck):
            "pick with nothing selected changes no shape (no undo step)", (_d(px, p1), _fill(_shape(p1, 2))))
         ck(_tip_pick(p1, "吸到 ", PUPIL), "status text after the click: 吸到 #252942（参考图“art”原色）", _get(p1, "tip"))
         ss = g("selS1")
-        ck(_get(ss, "sel") == [1] and _solid_is(_get(ss, "style", "fill"), "#3366cc") and _d(p1, ss) == 0,
-           "V + click selects S1 (style follows the shape, no undo step)", ss and (ss.get("sel"), ss.get("style"), _d(p1, ss)))
+        ck(_get(ss, "sel") == [1] and _hex_near(_get(ss, "style", "fill", "color"), PUPIL) and _d(p1, ss) == 0,
+           "V + click selects S1; the swatch keeps the picked colour (v2.3, no undo step)", ss and (ss.get("sel"), ss.get("style"), _d(p1, ss)))
         p2 = g("pk2")
-        a = _shape(p2, 1)
-        ck(_hex_near(_fcol(a), PUPIL) and _d(ss, p2) == 1 and _get(p2, "tool") == "pick",
-           "eyedropper click puts the original colour on the selected S1's fill (one undo step)", (_fill(a), _d(ss, p2)))
+        a0 = _shape(p2, 1)
+        ck(_fcol(a0) == _fcol(_shape(ss, 1)) and _d(ss, p2) == 0 and _hex_near(_get(p2, "style", "fill", "color"), PUPIL)
+           and _get(p2, "tool") == "pick",
+           "eyedropper click with S1 selected only loads the swatch (S1 unchanged, no undo step)", (_fill(a0), _d(ss, p2)))
+        p2b = g("pk2b")
+        a = _shape(p2b, 1)
+        ck(_hex_near(_fcol(a), PUPIL) and _d(p2, p2b) == 1, "bucket click fills S1 with the picked colour (one undo step)",
+           (_fill(a), _d(p2, p2b)))
+        p2 = p2b
         ck(_solid_is(_fill(_shape(p2, 2)), "#ffffff"), "S2 (under the pointer) stays white", _fill(_shape(p2, 2)))
-        p3 = g("pk3")
+        p3a = g("pk3")
+        ck(_get(p3a, "active_swatch") == "stroke" and _hex_near(_get(p3a, "style", "stroke", "color"), PUPIL)
+           and _stroke(_shape(p3a, 1)) == _stroke(_shape(p2, 1)) and _d(p2, p3a) == 0,
+           "with the stroke swatch active the pick goes into the stroke swatch only (no undo step)",
+           (_get(p3a, "active_swatch"), _get(p3a, "style", "stroke"), _d(p2, p3a)))
+        p3 = g("pk3b")
         b = _shape(p3, 1)
-        ck(_get(p3, "active_swatch") == "stroke" and _hex_near(_get(b, "stroke", "color"), PUPIL)
-           and abs((_get(b, "stroke", "width") or 0) - 0.03) < 1e-6 and _fcol(b) == _fcol(a) and _d(p2, p3) == 1,
-           "with the stroke swatch active the pick goes to S1's stroke only (one undo step)",
-           (_get(p3, "active_swatch"), _stroke(b), _fill(b), _d(p2, p3)))
+        ck(_hex_near(_get(b, "stroke", "color"), PUPIL) and _fcol(b) == _fcol(a) and _d(p3a, p3) == 1,
+           "Shift+bucket click puts the picked stroke on S1 only (fill kept, one undo step)",
+           (_stroke(b), _fill(b), _d(p3a, p3)))
         em = g("editmenu")
         ck(PICK_ITEM in (_get(em, "popup", "items") or []), "Edit menu contains the pick-source toggle", _get(em, "popup", "items"))
         s0_ = g("scr0")
@@ -768,14 +786,14 @@ def check(r, ck):
             ck(_crgb(top, WHITE, 12) and _crgb(bot, cur, 16),
                "screen-mode ring: top white (under the pointer), bottom = current fill swatch %s" % (cur,), (top, bot))
         s1_ = g("scr1")
-        ck(_fcol(_shape(s1_, 1)) == "#ffffff" and _d(sh, s1_) == 1 and _tip_pick(s1_, "吸到 ", WHITE, 0, "屏幕上看到的颜色"),
-           "screen mode: the same click picks the visible white of S2 into S1 (one undo step)",
-           (_fill(_shape(s1_, 1)), _d(sh, s1_), _get(s1_, "tip")))
+        ck(_get(s1_, "style", "fill", "color") == "#ffffff" and _d(sh, s1_) == 0 and _tip_pick(s1_, "吸到 ", WHITE, 0, "屏幕上看到的颜色"),
+           "screen mode: the same click picks the visible white of S2 into the fill swatch (no undo step)",
+           (_get(s1_, "style", "fill"), _d(sh, s1_), _get(s1_, "tip")))
         s2_ = g("scr2")
         op = _get(s2_, "doc", "references", 0, "opacity")
-        got = _rgb(_fcol(_shape(s2_, 1)))
+        got = _rgb(_get(s2_, "style", "fill", "color"))
         exp = tuple(round(op * c + (1 - op) * 255) for c in PUPIL) if op is not None else None
-        ck(_crgb(got, exp, 12) and _d(s1_, s2_) == 1 and got is not None and not _crgb(got, PUPIL, 40),
+        ck(_crgb(got, exp, 12) and _d(s1_, s2_) == 0 and got is not None and not _crgb(got, PUPIL, 40),
            "screen mode on the uncovered pupil picks the faded blend (opacity %s -> ~%s), not the original" % (op, exp),
            (got, _d(s1_, s2_)))
         sb = g("scr_back")
@@ -905,9 +923,9 @@ def check(r, ck):
            "typing 30 into the middle stop's position (double-click, Enter) moves it (one undo step)", (sq, _d(sa, sp)))
         pk = g("st_pick")
         sk = _stops(_shape(pk, 1))
-        ck(sk is not None and sq is not None and len(sk) == 3 and _hex_near(sk[1][1], PUPIL) and sk[0] == sq[0] and sk[2] == sq[2]
-           and sk[1][0] == sq[1][0] and _d(sp, pk) == 1 and _get(pk, "tool") == "pick",
-           "selected stop row + eyedropper click recolours only that stop (one undo step)", (sk, _d(sp, pk)))
+        ck(sk is not None and sq is not None and sk == sq and _d(sp, pk) == 0 and _get(pk, "tool") == "pick"
+           and _hex_near(_get(pk, "style", "fill", "color"), PUPIL),
+           "eyedropper with a stop row selected only loads the swatch; gradient stops unchanged (v2.3)", (sk, _d(sp, pk)))
         sdl = g("st_del")
         sl = _stops(_shape(sdl, 1))
         ck(sl is not None and sk is not None and sl == sk[1:] and _d(pk, sdl) == 1,

@@ -290,11 +290,12 @@ w.set_sel([eid])
 w.selection_changed()
 w.set_tool("pick")
 click(pt.x(), pt.y())
-fill = shape(eid)["fill"]
+fill = w.style["fill"]
 col = QColor(fill.get("color", "#ffffff"))
 diff = max(abs(col.red() - expected.red()), abs(col.green() - expected.green()), abs(col.blue() - expected.blue()))
-check(fill.get("type") == "solid" and diff < 30, "eyedropper: original colour %s (expected %s) despite 30%% opacity + white shape on top"
+check(fill.get("type") == "solid" and diff < 30, "eyedropper: original colour %s into the fill swatch (expected %s) despite 30%% opacity + white shape on top"
       % (fill.get("color"), expected.name()))
+check(shape(eid)["fill"] == core.solid("#cccccc"), "eyedropper never changes the selected shape (fill it with the bucket)")
 w.pick_from_ref = False
 c2, src = w.sample(pt, vpt)
 check(c2 is not None and c2.lightness() > 150, "eyedropper screen mode sees the white shape (%s, %s)" % (c2.name() if c2 else None, src))
@@ -529,6 +530,41 @@ check(w.cmp_view.path is not None, "compare view shows a reference")
 w.doc = core.new_doc()
 w.reset_after_open(None)
 check(w.cmp_view.path is None and w.cmp_view.image.isNull(), "after New the compare window is emptied")
+
+# ---------------------------------------------------------------- v2.3: drop, Ctrl+click, zoom drag, tool names
+from PySide6.QtCore import QMimeData, QUrl
+from PySide6.QtGui import QDropEvent, QDragEnterEvent
+w.doc = core.new_doc()
+w.reset_after_open(None)
+app.processEvents()
+md = QMimeData()
+md.setUrls([QUrl.fromLocalFile(REF)])
+dpos = QPointF(at(6, 3.5))
+de = QDragEnterEvent(dpos.toPoint(), Qt.CopyAction, md, Qt.LeftButton, NOMOD)
+w.view.dragEnterEvent(de)
+check(de.isAccepted(), "dragging a picture over the canvas is accepted")
+w.view.dropEvent(QDropEvent(dpos, Qt.CopyAction, md, Qt.LeftButton, NOMOD))
+app.processEvents()
+check(len(w.doc["references"]) == 1 and w.doc["references"][0]["opacity"] == 1.0,
+      "dropping a picture adds it as an opaque reference (%s)" % [r.get("opacity") for r in w.doc["references"]])
+w.set_tool("select")
+click(6, 3.5, Qt.ControlModifier)
+check(w.sel_ref is None and w.sel == [], "Ctrl+click on the selected reference deselects it")
+click(6, 3.5, Qt.ControlModifier)
+check(w.sel_ref == 0, "Ctrl+click on a reference selects it again")
+click(13.5, 7.5, Qt.ControlModifier)
+check(w.sel_ref is None, "Ctrl+click on empty space deselects")
+w.set_tool("zoom")
+z0 = w.view.scale_px()
+drag(6, 3.5, 7.5, 3.5)
+check(w.view.scale_px() > z0 * 1.5, "zoom tool: dragging right zooms in (%.1f -> %.1f)" % (z0, w.view.scale_px()))
+z1 = w.view.scale_px()
+QTest.mouseClick(vp, Qt.RightButton, NOMOD, at(6, 3.5))
+check(w.view.scale_px() < z1, "zoom tool: right-click zooms out")
+w.fit_view()
+check(w.tool_actions["pen"].toolTip() == "钢笔工具（P）" and w.tool_actions["pen"].statusTip(),
+      "tool buttons show a short name; details go to the status bar")
+w.set_tool("select")
 
 # ---------------------------------------------------------------- screenshot for a layout check
 w.dirty = False

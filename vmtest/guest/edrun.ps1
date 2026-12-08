@@ -268,6 +268,35 @@ foreach ($op in $planObj.ops) {
                 $rows += ('FG: ' + $N::InfoOf($N::GetForegroundWindow().ToInt64()).ToString())
                 L 'windows' $rows $null
             }
+            'dropsource' {
+                Copy-Item (Join-Path $SHARE 'dropsrc.ps1') (Join-Path $LOCAL 'dropsrc.ps1') -Force
+                $script:dropProc = Start-Process powershell -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', (Join-Path $LOCAL 'dropsrc.ps1'), '-Path', ('"' + [string]$op.path + '"'), '-X', [int]$op.x, '-Y', [int]$op.y, '-W', [int]$op.w, '-H', [int]$op.h) -PassThru
+                $found = $null
+                $deadline = [DateTime]::Now.AddSeconds(20)
+                while (-not $found -and [DateTime]::Now -lt $deadline) {
+                    Start-Sleep -Milliseconds 300
+                    $found = $N::TopWindows($script:dropProc.Id, $true) | Where-Object { $_.Title -eq 'EyeDecalDropSource' } | Select-Object -First 1
+                }
+                if (-not $found) { throw 'drop source window did not appear' }
+                L 'dropsource' $found.ToString() $null
+            }
+            'dragfrom' {
+                # real OLE drag from the drop-source window (a foreign window by design) onto EyeDecal
+                $s0 = @([int]$op.from.px[0], [int]$op.from.px[1])
+                $w0 = $N::InfoOf($N::RootAt($s0[0], $s0[1]))
+                if ($w0.Title -ne 'EyeDecalDropSource') { throw ('drag start is not over the drop source: ' + $w0.ToString()) }
+                $s1 = Pt $op.to
+                Assert-Ours $s1
+                $N::MoveTo($s0[0], $s0[1]) | Out-Null; Start-Sleep -Milliseconds 200
+                $N::LeftDown(); Start-Sleep -Milliseconds 300
+                $N::Steps = 30; $N::StepMs = 40
+                $N::GlideTo($s1[0], $s1[1]); Start-Sleep -Milliseconds 600
+                $N::MoveTo($s1[0] + 4, $s1[1] + 2) | Out-Null; Start-Sleep -Milliseconds 400
+                $N::LeftUp(); Start-Sleep -Milliseconds 1500
+                $N::Steps = 10; $N::StepMs = 10
+                L 'dragfrom' ([ordered]@{ from = $s0; to = $s1 }) $null
+            }
+            'killdropsource' { if ($script:dropProc) { try { $script:dropProc.Kill() } catch { } }; L 'killdropsource' '' $null }
             'releaseall' { $N::ReleaseAll(); L 'releaseall' '' $null }
             default { throw ('unknown op ' + $name) }
         }

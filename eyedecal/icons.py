@@ -101,7 +101,7 @@ def _badge(p, badge, col, width):
     """Illustrator-style pen hint next to the cursor: * new path, o close, + add, - delete, / continue."""
     p.setPen(QPen(col, width, Qt.SolidLine, Qt.RoundCap))
     p.setBrush(Qt.NoBrush)
-    cx, cy = 26.5, 26.5
+    cx, cy = 22.5, 26.5
     if badge == "new":
         for dx, dy in ((0, -3.5), (3.0, -1.8), (3.0, 1.8)):
             p.drawLine(QPointF(cx - dx, cy - dy), QPointF(cx + dx, cy + dy))
@@ -117,6 +117,7 @@ def _badge(p, badge, col, width):
 
 
 _cursor_cache = {}
+PEN_TIP = (4, 27)          # pen cursor hotspot = nib tip
 
 
 def cursor(name, badge=None):
@@ -131,17 +132,27 @@ def cursor(name, badge=None):
     p = QPainter(pm)
     p.setRenderHint(QPainter.Antialiasing)
     p.scale(k, k)
+    slanted = name == "pen"
+    if slanted:
+        # Illustrator-style: nib tip at the lower left (the hotspot), body going up-right, about 2/3 of the icon size
+        p.save()
+        p.translate(*PEN_TIP)
+        p.rotate(-135)
+        p.scale(0.82, 0.82)
+        p.translate(-16, -3)
     for dx, dy in ((1, 1), (-0.6, 0), (0, -0.6), (0.6, 0)):
         p.translate(dx, dy)
         _draw(name, p, QColor(255, 255, 255), QColor(255, 255, 255))
         p.translate(-dx, -dy)
     _draw(name, p, QColor(20, 20, 24), QColor(255, 255, 255))
+    if slanted:
+        p.restore()
     if badge:
         _badge(p, badge, QColor(255, 255, 255), 3.6)
         _badge(p, badge, QColor(20, 20, 24), 1.6)
     p.end()
     pm.setDevicePixelRatio(k)
-    hot = {"pen": (16, 3), "pick": (4, 28), "bucket": (26, 28), "zoom": (13, 13), "rotate": (16, 16)}.get(name, (8, 4))
+    hot = {"pen": PEN_TIP, "pick": (4, 28), "bucket": (26, 28), "zoom": (13, 13), "rotate": (16, 16)}.get(name, (8, 4))
     c = QCursor(pm, *hot)
     _cursor_cache[key] = c
     return c

@@ -686,9 +686,9 @@ def check(r, ck):
     mtx = ref.get("matrix") or [0] * 6
     ck(_modal(iy) is None and len(refs) == 1 and _np(ref.get("path")) == ex["x1"] and ref.get("name") == "x1_%s" % rid,
        "Yes adds the SVG as reference 1 (no warning box)", {"modal": _modal(iy), "refs": refs})
-    ck(len(refs) == 1 and near([ref.get("opacity", 0)], [0.6], 1e-9) and mtx[0] > 0 and abs(mtx[0] - mtx[3]) < 1e-9
+    ck(len(refs) == 1 and near([ref.get("opacity", 0)], [1.0], 1e-9) and mtx[0] > 0 and abs(mtx[0] - mtx[3]) < 1e-9
        and mtx[1] == 0 and mtx[2] == 0 and min(mtx[4], mtx[5]) > -1e-6 and abs(min(mtx[4], mtx[5])) < 1e-6,
-       "reference: 60 % opacity, uniformly scaled and fitted/centred on the artboard", ref)
+       "reference: opaque (v2.3), uniformly scaled and fitted/centred on the artboard", ref)
     ck(_g(iy, "refs_list") == ["x1_%s" % rid] and _g(iy, "sel_ref") == 0, "reference listed and selected",
        iy and (_g(iy, "refs_list"), _g(iy, "sel_ref")))
     ck(_same((_doc(iy) or {}).get("layers"), (_doc(op_) or {}).get("layers")) and _np(_g(iy, "path")) == ex["t1svg"]

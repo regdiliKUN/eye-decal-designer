@@ -35,7 +35,7 @@ TOOLS = [("select", "选择", "V", "移动/缩放/旋转：拖框内移动；拖
          ("bucket", "油漆桶", "K", "点形状：填当前填色；Shift+点：上当前描边。"),
          ("gradient", "渐变", "G", "在形状上拖出渐变：线性是起点→终点，径向是圆心→外圈（填色类型选“径向渐变”时）。Shift 约束 45°。"),
          ("hand", "抓手", "H", "拖动画面；任何工具下按住空格也能临时拖动。"),
-         ("zoom", "缩放", "Z", "单击放大，Alt+单击缩小；滚轮缩放，Shift+滚轮左右滚动。")]
+         ("zoom", "缩放", "Z", "按住左右拖动连续缩放（右放大、左缩小）；单击放大，Alt+单击或右键单击缩小。任何工具下滚轮都能缩放，Shift+滚轮左右滚动，Ctrl+0 适合窗口。")]
 TOOL_TIPS = {k: t for k, _, _, t in TOOLS}
 
 
@@ -235,6 +235,16 @@ class Canvas(QGraphicsView):
         v.setValue(v.value() + round(p.y() - vpos.y()))
         self.win.update_status()
 
+    # files dragged from Explorer are handled by the main window (images -> references, designs -> open)
+    def dragEnterEvent(self, e):
+        self.win.dragEnterEvent(e)
+
+    def dragMoveEvent(self, e):
+        self.win.dragMoveEvent(e)
+
+    def dropEvent(self, e):
+        self.win.dropEvent(e)
+
     # ---------- keys
     def keyPressEvent(self, e):
         k = e.key()
@@ -294,8 +304,9 @@ class Canvas(QGraphicsView):
     def picking(self, pt=None, mods=None):
         """Eyedropper active: pick tool, or Alt held where Alt has no other meaning at this point."""
         w = self.win
+        ctrl = bool((QApplication.keyboardModifiers() if mods is None else mods) & Qt.ControlModifier)
         if w.tool == "pick":
-            return True
+            return not ctrl                                   # Ctrl+click = temporary selection tool
         alt = self.alt if mods is None else bool(mods & Qt.AltModifier)
         if not alt or self.op:
             return False
@@ -340,6 +351,9 @@ class Canvas(QGraphicsView):
             self.op = ("pan", e.position().toPoint())
             self.viewport().setCursor(Qt.ClosedHandCursor)
             return
+        if e.button() == Qt.RightButton and self.win.tool == "zoom":
+            self.zoom_by(1 / 1.5, e.position().toPoint())      # right-click with the zoom tool = zoom out
+            return
         if e.button() != Qt.LeftButton:
             return
         mods = e.modifiers()
@@ -347,8 +361,12 @@ class Canvas(QGraphicsView):
             self.win.pick_at(pt, e.position().toPoint())
             return
         t = self.win.tool
+        if mods & Qt.ControlModifier and t in ("ellipse", "bucket", "gradient", "pick", "zoom"):
+            t = "select"                                     # Ctrl = temporary selection tool, as in Illustrator
         if t == "zoom":
-            self.zoom_by(1 / 1.5 if mods & Qt.AltModifier else 1.5, e.position().toPoint())
+            # Photoshop-style scrubby zoom: drag right = in, left = out, around the press point; a click = one step
+            vp = e.position().toPoint()
+            self.op = ("zoomdrag", vp, self.scale_px(), bool(mods & Qt.AltModifier), False)
             return
         handler = getattr(self.win, "press_" + t, None)
         if handler:
@@ -359,6 +377,14 @@ class Canvas(QGraphicsView):
         self.hover = pt
         w = self.win
         w.update_status(pt)
+        if self.op and self.op[0] == "zoomdrag":
+            _, vp, s0, alt, moved = self.op
+            dx = e.position().x() - vp.x()
+            if moved or abs(dx) > 3:
+                target = s0 * (1.012 ** dx)
+                self.zoom_by(target / self.scale_px(), vp)
+                self.op = ("zoomdrag", vp, s0, alt, True)
+            return
         if self.op and self.op[0] == "pan":
             p = e.position().toPoint()
             d = p - self.op[1]
@@ -385,7 +411,10 @@ class Canvas(QGraphicsView):
         if self.op:
             op = self.op
             self.op = None
-            if op[0] != "pan":
+            if op[0] == "zoomdrag":
+                if not op[4]:                                   # a click, not a drag
+                    self.zoom_by(1 / 1.5 if op[3] else 1.5, op[1])
+            elif op[0] != "pan":
                 self.win.release(op, self.scene_pt(e), e.modifiers())
             self.update_cursor(self.scene_pt(e))
 
@@ -562,6 +591,16 @@ class CompareView(QGraphicsView):
         self.zoomed = True
         self.scale(f, f)
 
+    # files dragged from Explorer are handled by the main window (images -> references, designs -> open)
+    def dragEnterEvent(self, e):
+        self.win.dragEnterEvent(e)
+
+    def dragMoveEvent(self, e):
+        self.win.dragMoveEvent(e)
+
+    def dropEvent(self, e):
+        self.win.dropEvent(e)
+
     def picking(self, mods):
         return self.win.tool == "pick" or bool(mods & Qt.AltModifier)
 
@@ -574,7 +613,7 @@ class CompareView(QGraphicsView):
             p = self.item.mapFromScene(self.mapToScene(e.position().toPoint()))
             col = image_color(self.image, p.x(), p.y())
             if col is not None:
-                self.win.apply_color(col.name(), self.win.active_swatch)
+                self.win.load_swatch(col.name())
                 self.win.st_tip.setText("从对照窗吸到 %s（原图颜色）" % col.name())
             return
         super().mousePressEvent(e)
@@ -764,6 +803,8 @@ class MainWindow(QMainWindow):
         self.view = Canvas(self)
         self.view.setScene(self.scene)
         self.setCentralWidget(self.view)
+        self.setAcceptDrops(True)
+        self.setAttribute(Qt.WA_AlwaysShowToolTips, True)    # tool names show even when the window is not active
         self.art = ArtItem(self)
         self.scene.addItem(self.art)
         self.live_timer = QTimer(self)
@@ -872,7 +913,8 @@ class MainWindow(QMainWindow):
         for key, name, sc, tip in TOOLS:
             a = QAction(icons.icon(key), "%s (%s)" % (name, sc), self)
             a.setCheckable(True)
-            a.setToolTip("%s（%s）\n%s" % (name, sc, tip))
+            a.setToolTip("%s工具（%s）" % (name, sc))
+            a.setStatusTip(tip)
             a.triggered.connect(lambda checked=False, k=key: self.set_tool(k))
             grp.addAction(a)
             tb.addAction(a)
@@ -1647,10 +1689,17 @@ class MainWindow(QMainWindow):
                 return self.start_transform("rotate", pt, box)
         if mods & Qt.ControlModifier:
             ri = self.hit_ref(pt)
-            if ri is not None:
+            hit0 = self.hit_shape(pt)
+            if ri is not None and hit0 is None:
+                if ri == self.sel_ref and not self.sel:      # Ctrl+click the selected reference again: deselect
+                    self.deselect()
+                    return None
                 self.set_sel([], ri)
                 self.selection_changed()
                 return self.start_transform("move", pt, self.selection_box())
+            if hit0 is None:                                  # Ctrl+click on empty space: deselect (Illustrator)
+                self.deselect()
+                return None
         hit = self.hit_shape(pt)
         if hit is not None:
             if mods & Qt.ShiftModifier:
@@ -1820,9 +1869,7 @@ class MainWindow(QMainWindow):
             li = core.layer_of(self.doc, self.sel[-1])
             if li is not None:
                 self.cur_layer = li
-            s = core.find_shape(self.doc, self.sel[-1])[1]
-            if s:
-                self.style = {"fill": copy.deepcopy(s["fill"]), "stroke": copy.deepcopy(s.get("stroke"))}
+            # the swatches keep what the user picked / set (they are not overwritten by the selected shape)
         if rebuild_tree:
             self.refresh_tree()
         else:
@@ -2303,8 +2350,21 @@ class MainWindow(QMainWindow):
         col, src = self.sample(pt, vpos)
         if col is None:
             return
-        self.apply_color(col.name(), self.active_swatch)
-        self.st_tip.setText("吸到 %s（%s）" % (col.name(), src))
+        self.load_swatch(col.name())
+        self.st_tip.setText("吸到 %s（%s），已放进%s色块；用油漆桶（K）点形状填上" % (
+            col.name(), src, "填色" if self.active_swatch == "fill" else "描边"))
+
+    def load_swatch(self, col):
+        """Eyedropper result: only the current fill / stroke swatch changes, never a shape (fill with the bucket)."""
+        if self.active_swatch == "fill":
+            self.style["fill"] = core.solid(col)
+        else:
+            st = copy.deepcopy(self.style["stroke"]) or {"width": 0.03, "cap": "round", "join": "round"}
+            st["color"] = col
+            self.style["stroke"] = st
+        self.swatches.update()
+        if not self.targets():
+            self.refresh_props()
 
     def current_swatch_color(self):
         if self.active_swatch == "stroke":
@@ -2916,6 +2976,42 @@ class MainWindow(QMainWindow):
         self.refresh_all()
 
     # ------------------------------------------------------------ references
+    IMAGE_EXT = (".png", ".jpg", ".jpeg", ".bmp", ".webp", ".tif", ".tiff", ".gif")
+
+    def dropped_files(self, e):
+        md = e.mimeData()
+        if not md.hasUrls():
+            return []
+        out = [u.toLocalFile() for u in md.urls() if u.isLocalFile()]
+        return [p for p in out if os.path.splitext(p)[1].lower() in self.IMAGE_EXT + (".svg", ".json")]
+
+    def dragEnterEvent(self, e):
+        if self.dropped_files(e):
+            e.acceptProposedAction()
+        else:
+            e.ignore()
+
+    def dragMoveEvent(self, e):
+        self.dragEnterEvent(e)
+
+    def dropEvent(self, e):
+        paths = self.dropped_files(e)
+        if not paths:
+            e.ignore()
+            return
+        e.acceptProposedAction()
+        self.activateWindow()
+        # an EyeDecal design (SVG with our data, or an old .json) opens; pictures and plain SVGs become references
+        designs = [p for p in paths if p.lower().endswith(".json") or (p.lower().endswith(".svg") and core.has_metadata(p))]
+        refs = [p for p in paths if p not in designs]
+        if designs and not refs:
+            if self.maybe_save():
+                self.open_path(designs[0])
+            return
+        added = [r for r in (self.add_reference(p) for p in refs) if r]
+        if added:
+            self.st_tip.setText("拖入了 %d 张参考图" % len(added))
+
     def import_reference(self):
         paths, _ = QFileDialog.getOpenFileNames(self, "导入参考图（可多选：立绘、模型照片…）", "",
                                                 "图片 (*.png *.jpg *.jpeg *.bmp *.webp *.tif *.tiff *.svg)")
@@ -2931,7 +3027,7 @@ class MainWindow(QMainWindow):
         d = self.doc
         s = min(d["width"] / img.width(), d["height"] / img.height())
         m = [s, 0, 0, s, (d["width"] - img.width() * s) / 2, (d["height"] - img.height() * s) / 2]
-        r = {"name": os.path.splitext(os.path.basename(p))[0], "path": p, "matrix": m, "opacity": 0.6,
+        r = {"name": os.path.splitext(os.path.basename(p))[0], "path": p, "matrix": m, "opacity": 1.0,
              "visible": True, "locked": False}
         self.change(lambda: d["references"].append(r))
         self.set_sel([], len(d["references"]) - 1)

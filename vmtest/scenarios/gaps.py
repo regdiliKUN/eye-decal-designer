@@ -83,7 +83,7 @@ ROT_TO = _rot(C1, ROT_START, 28.0, 0.8)                                  # ~ +28
 SA_C2 = (round(1.0 + 0.8 * K_EXP, 3), round(0.8 + 0.7 * K_EXP, 3))      # SA centre after the scale (1.88, 1.57)
 COLS = ("#1e88e5", "#fdd835", "#43a047")
 HTML = "dlgw:QLineEdit:6"                    # QColorDialog HTML field (6 visible spin-box editors come first)
-HOT = {"pick": (4, 28), "pen": (16, 3), "bucket": (26, 28), "zoom": (13, 13), "rotate": (16, 16)}
+HOT = {"pick": (4, 28), "pen": (4, 27), "bucket": (26, 28), "zoom": (13, 13), "rotate": (16, 16)}
 
 
 def _save_base(rid):
@@ -188,9 +188,11 @@ def ops():
     add(key("A", "ctrl+shift"), st("desel1"),
         click(SA_LEFT), st("e_sel"),
         click(P_TOP, "alt", after=400), st("pk_top"),
+        key("K"), click(SA_LEFT, after=300), st("pk_topb"), key("V"),     # v2.3: the bucket fills
         click(W("ref:1:check"), after=700), st("hid_top"),
         click(SA_LEFT), st("e_sel2"),
         key("P"), click(P_TOP, "alt", after=400), st("pk_low"),
+        key("K"), click(SA_LEFT, after=300), st("pk_lowb"), key("P"),
         click(P_CLEAR, "alt", after=400), st("pk_clear"),
         key("V"))
 
@@ -198,6 +200,7 @@ def ops():
     add(click(W("ref:0"), after=500), st("rn0"),
         click(W("r_name")), key("END"), key("HOME", "shift"), {"op": "type", "text": "model", "after": 300}, st("rn_typed"),
         key("ENTER", after=500), st("rn_done"),
+        click(FOCUS, "ctrl", after=300), st("ref_ctrl0"),            # v2.3: Ctrl+click the selected reference = deselect
         click(FOCUS, "ctrl", after=300), st("ref_ctrl"),
         key("RIGHT", "shift"), st("ref_nudge"))
 
@@ -514,7 +517,7 @@ def check(r, ck):
     O("cursor hotspots logged by the cursor screenshots", lambda: {"hot": hots, "kind": kinds})
     ck(kinds["cur_pick"] == "pick", "I tool: the canvas cursor is the pipette (hotspot at its tip, 4,28 in 32 px units)",
        (hots["cur_pick"], kinds["cur_pick"]))
-    ck(kinds["cur_pen"] == "pen", "pen tool: the canvas cursor is the pen nib (hotspot 16,3), not the pipette",
+    ck(kinds["cur_pen"] == "pen", "pen tool: the canvas cursor is the slanted pen nib (hotspot at the nib tip), not the pipette",
        (hots["cur_pen"], kinds["cur_pen"]))
     ck(kinds["cur_bucket"] == "bucket", "bucket tool: own paint-bucket cursor (hotspot 26,28)", (hots["cur_bucket"], kinds["cur_bucket"]))
     for n, label in (("cur_alt_pen", "Alt held in the idle pen tool"), ("cur_alt_sel", "Alt held in the select tool"),
@@ -533,10 +536,10 @@ def check(r, ck):
     fg = _fg(r, idx, "dlg_import")
     ck(fg is not None and "cls='#32770'" in fg and "title='导入参考图" in fg,
        "参考图 dock 导入… opens the native import dialog", fg or _rows(_log_entry(r, idx.get("dlg_import"))))
-    T("ONE import dialog with '\"art.png\" \"photo.png\"' adds BOTH references (fitted, 60 %, visible), one undo step each",
+    T("ONE import dialog with '\"art.png\" \"photo.png\"' adds BOTH references (fitted, opaque, visible), one undo step each",
       ["built", "imp"], lambda a, b: (
           sorted(_names(b)) == ["art", "photo"] and all(near(x.get("matrix", []), M0, 1e-3) and len(x.get("matrix", [])) == 6
-                                                        and abs(x.get("opacity", 0) - 0.6) < 1e-9 and x.get("visible") is True
+                                                        and abs(x.get("opacity", 0) - 1.0) < 1e-9 and x.get("visible") is True
                                                         for x in _refs(b)) and d_undo(a, b) == 2,
           {"refs": [(x.get("name"), x.get("path")) for x in _refs(b)], "undo": d_undo(a, b), "modal": b.get("modal")}))
     T("both references listed; compare window switched on (2 references) and shows the first one", ["imp"], lambda s: (
@@ -576,25 +579,28 @@ def check(r, ck):
     # ================= overlapping references: which one does the eyedropper read?
     T("Ctrl+Shift+A, click on SA's outline selects SA", ["e_sel"], lambda s: (s["sel"] == [1] and s["sel_ref"] is None, (s["sel"], s["sel_ref"])))
 
-    def pick_ok(a, b, which, tool):
+    def pick_ok(a, b, c, which, tool):
+        """v2.3: Alt+click loads the swatch only (b, SA unchanged); the bucket then fills SA (c)."""
         nm = _names(b)[which]
         other = _names(b)[1 - which]
-        got = _fill_rgb(shape(b, 1))
+        sw = b["style"]["fill"].get("color") if b["style"]["fill"].get("type") == "solid" else None
+        got = tuple(int(sw[i:i + 2], 16) for i in (1, 3, 5)) if sw else None
+        filled = _fill_rgb(shape(c, 1))
         ok = (_close_rgb(got, REF_COL.get(nm), 8) and not _close_rgb(got, REF_COL.get(other), 15)
-              and ("“%s”原色" % nm) in str(b.get("tip", "")) and d_undo(a, b) == 1 and b["tool"] == tool
-              and len(shapes(b)) == 2 and b["pen_id"] is None)
-        return ok, {"got": got, "want %s" % nm: REF_COL.get(nm), "tip": b.get("tip"), "undo": d_undo(a, b), "tool": b["tool"],
-                    "shapes": len(shapes(b)), "visible": [x.get("visible") for x in _refs(b)]}
-    T("select tool + Alt+click: the TOP visible reference's original colour goes into the selected SA", ["e_sel", "pk_top"],
-      lambda a, b: pick_ok(a, b, 1, "select"))
-    T("unticking the top reference in the list hides it (one undo step)", ["pk_top", "hid_top"], lambda a, b: (
+              and ("“%s”原色" % nm) in str(b.get("tip", "")) and d_undo(a, b) == 0 and b["tool"] == tool
+              and len(shapes(b)) == 2 and b["pen_id"] is None and filled == got and d_undo(b, c) == 1)
+        return ok, {"got": got, "want %s" % nm: REF_COL.get(nm), "filled": filled, "tip": b.get("tip"), "undo": (d_undo(a, b), d_undo(b, c)),
+                    "tool": b["tool"], "shapes": len(shapes(b)), "visible": [x.get("visible") for x in _refs(b)]}
+    T("select tool + Alt+click: the TOP visible reference's original colour goes into the swatch; bucket fills SA", ["e_sel", "pk_top", "pk_topb"],
+      lambda a, b, c: pick_ok(a, b, c, 1, "select"))
+    T("unticking the top reference in the list hides it (one undo step)", ["pk_topb", "hid_top"], lambda a, b: (
         [x.get("visible") for x in _refs(b)] == [True, False] and d_undo(a, b) == 1,
         ([x.get("visible") for x in _refs(b)], d_undo(a, b), b["sel_ref"], b["sel"])))
     T("canvas click re-selects SA after the list click", ["e_sel2"], lambda s: (s["sel"] == [1], (s["sel"], s["sel_ref"])))
-    T("idle pen tool + Alt+click: picks the now-top LOWER reference into SA, no path started", ["e_sel2", "pk_low"],
-      lambda a, b: pick_ok(a, b, 0, "pen"))
-    T("APP? Alt+click over a TRANSPARENT part of the reference does not pick black (alpha 0 has no colour)", ["pk_clear"],
-      lambda s: (_fill_rgb(shape(s, 1)) not in ((0, 0, 0), None), (_g(shape(s, 1), "fill"), s.get("tip"))))
+    T("idle pen tool + Alt+click: picks the now-top LOWER reference into the swatch, no path started; bucket fills SA",
+      ["e_sel2", "pk_low", "pk_lowb"], lambda a, b, c: pick_ok(a, b, c, 0, "pen"))
+    T("Alt+click over a TRANSPARENT part of the reference does not pick black (alpha 0 has no colour)", ["pk_clear"],
+      lambda s: (s["style"]["fill"].get("color") not in ("#000000", None), (s["style"]["fill"], s.get("tip"))))
 
     # ================= reference rename + nudge
     T("list click selects reference 0 (reference page)", ["rn0"], lambda s: (s["sel_ref"] == 0 and s["page"] == 2, (s["sel_ref"], s["page"])))

@@ -14,7 +14,8 @@ Illustrator-style pen, colour with fills, gradients and strokes, and export at r
 - **钢笔为主**：单击角点、拖出曲线，Alt 拆手柄、Shift 45°；点线段加锚点、点锚点删锚点、点端点接着画；光标提示这一下会做什么
 - **直接选择**：多选锚点一起拖、拖手柄、双击切换角点/平滑点
 - **自由变换框**（像 Photoshop）：拖边角缩放（Shift 等比、Alt 以中心），角外侧旋转（Shift 15°）；参考图也用同一个框
-- **吸管取原色**：默认取参考图原始像素，不受参考图透明度、上面画的形状影响；对照窗里也能吸
+- **吸管取原色**：默认取参考图原始像素，不受参考图透明度、上面画的形状影响；对照窗里也能吸。吸管只把颜色放进色块，用油漆桶点形状才上色
+- **拖拽导入**：图片直接拖进窗口就成为参考图；Ctrl+点击取消选中、Ctrl 临时选择工具，和 Illustrator 一样
 - **油漆桶、线性/径向渐变、描边**（粗细、端点、拐角）、形状/图层不透明度、图层剪切
 - **保存为 SVG**：普通矢量图，Illustrator、浏览器都能直接打开，用本软件打开还能接着改
 - **导出**：PNG（DPI、出血、镜像、白底层）、PDF（矢量、真实尺寸）、纯净 SVG、Illustrator 脚本 .jsx；
@@ -47,7 +48,7 @@ python -m PyInstaller --noconfirm --windowed --name 眼贴设计器 --icon eyede
 ## 测试
 
 - `tests/test_core.py`、`tests/test_gui.py`：离屏测试（Qt offscreen，不动真实鼠标）。部分用例会用到作者本机的参考图路径，换机器需要改 `REF`。
-- `vmtest/`：在 VMware 测试虚拟机里用**真实鼠标键盘**跑的界面测试框架（9 组约 780 项检查），说明见 `vmtest/README_agents.md`。
+- `vmtest/`：在 VMware 测试虚拟机里用**真实鼠标键盘**跑的界面测试框架（10 组约 810 项检查），说明见 `vmtest/README_agents.md`。
   应用里的 `eyedecal/testhook.py` 只在设置了环境变量 `EYEDECAL_TESTHOOK` 时启用，只读状态，不改文档。
 - `ai_test/run_ai_test.py`：用本机 Illustrator 打开导出的 .ai，逐项读回并和本软件渲染逐像素对比。
 
