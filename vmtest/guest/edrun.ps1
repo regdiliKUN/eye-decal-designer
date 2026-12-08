@@ -296,6 +296,28 @@ foreach ($op in $planObj.ops) {
                 $N::Steps = 10; $N::StepMs = 10
                 L 'dragfrom' ([ordered]@{ from = $s0; to = $s1 }) $null
             }
+            'writefile' {
+                $f = [string]$op.path
+                if (-not $f.StartsWith('C:\eyedecal\work\', [StringComparison]::OrdinalIgnoreCase)) { throw ('writefile outside the work folder: ' + $f) }
+                [IO.File]::WriteAllText($f, [string]$op.text, (New-Object Text.UTF8Encoding($false)))
+                L 'writefile' $f $null
+            }
+            'copyfile' {
+                $t = [string]$op.to
+                if (-not $t.StartsWith('C:\eyedecal\work\', [StringComparison]::OrdinalIgnoreCase)) { throw ('copyfile outside the work folder: ' + $t) }
+                Copy-Item ([string]$op.from) $t -Force
+                L 'copyfile' $t $null
+            }
+            'deletefile' {
+                $f = [string]$op.path
+                if (-not $f.StartsWith('C:\eyedecal\work\', [StringComparison]::OrdinalIgnoreCase)) { throw ('deletefile outside the work folder: ' + $f) }
+                Remove-Item $f -Force -ErrorAction SilentlyContinue
+                L 'deletefile' $f $null
+            }
+            'alive' {
+                $p = Get-App
+                L 'alive' ([ordered]@{ running = [bool]$p; responding = $(if ($p) { $p.Responding } else { $false }) }) $null
+            }
             'killdropsource' { if ($script:dropProc) { try { $script:dropProc.Kill() } catch { } }; L 'killdropsource' '' $null }
             'releaseall' { $N::ReleaseAll(); L 'releaseall' '' $null }
             default { throw ('unknown op ' + $name) }

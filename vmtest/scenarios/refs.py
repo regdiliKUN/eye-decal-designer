@@ -73,7 +73,9 @@ def ops():
         {"op": "click", "at": W("tool:ellipse")},
         {"op": "drag", "from": mm(*ELL_A), "to": mm(*ELL_B)},
         _st("ell"),
-        {"op": "key", "key": "D"},
+        {"op": "key", "key": "D"},                           # v2.3: D sets the swatches; the bucket fills
+        {"op": "key", "key": "K"},
+        {"op": "click", "at": mm(ELL_B[0], ELL_C[1]), "after": 300},
         _st("ellD"),
         {"op": "key", "key": "V"},
         # --- Ctrl+I -> native file dialog -> type full path + Enter

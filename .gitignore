@@ -33,3 +33,7 @@ ai_test/grad_probe*.py
 ai_test/stress.py
 ai_test/svg_route.py
 ai_test/grad_test.py
+.workflow_rid
+.keys_rid
+.robust_rid
+vmtest/close_ai.ps1

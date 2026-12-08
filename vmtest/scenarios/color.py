@@ -625,15 +625,16 @@ def check(r, ck):
         ck(_get(e2, "sel") == [2] and _d(e1, e2) == 1 and _ftype(_shape(e2, 1)) == "none",
            "S2 selected, one undo step; Esc+D did not touch S1", e2 and (e2.get("sel"), _d(e1, e2), _fill(_shape(e2, 1))))
         sx1, sx2, sx3 = g("sx1"), g("sx2"), g("sx3")
-        a = _shape(sx1, 2)
-        ck(_solid_is(_fill(a), "#000000") and _stk_is(_stroke(a), "#ffffff", 0.03) and _d(e2, sx1) == 1,
-           "X on the selected S2 swaps its fill and stroke (one undo step)", (a and (a.get("fill"), a.get("stroke")), _d(e2, sx1)))
-        b = _shape(sx2, 2)
-        ck(_ftype(b) == "none" and _stk_is(_stroke(b), "#ffffff", 0.03) and _d(sx1, sx2) == 1,
-           "/ on the selected S2 removes only its fill (one undo step)", (b and (b.get("fill"), b.get("stroke")), _d(sx1, sx2)))
-        c = _shape(sx3, 2)
-        ck(_solid_is(_fill(c), "#ffffff") and _stk_is(_stroke(c), "#000000", 0.03) and _d(sx2, sx3) == 1,
-           "D on the selected S2 gives white fill + black stroke (one undo step)", (c and (c.get("fill"), c.get("stroke")), _d(sx2, sx3)))
+        s2_0 = _shape(e2, 2)
+        a, b, c = _shape(sx1, 2), _shape(sx2, 2), _shape(sx3, 2)
+        ck(_solid_is(_get(sx1, "style", "fill"), "#000000") and _stk_is(_get(sx1, "style", "stroke"), "#ffffff", 0.03)
+           and a == s2_0 and _d(e2, sx1) == 0,
+           "X with S2 selected swaps only the swatches; S2 keeps its colours (v2.3, no undo step)", (_get(sx1, "style"), _d(e2, sx1)))
+        ck(_get(sx2, "style", "fill", "type") == "none" and b == s2_0 and _d(sx1, sx2) == 0,
+           "/ with S2 selected empties only the fill swatch (S2 unchanged, no undo step)", (_get(sx2, "style"), _d(sx1, sx2)))
+        ck(_solid_is(_get(sx3, "style", "fill"), "#ffffff") and _stk_is(_get(sx3, "style", "stroke"), "#000000", 0.03)
+           and c == s2_0 and _d(sx2, sx3) == 0,
+           "D with S2 selected resets only the swatches (S2 unchanged, no undo step)", (_get(sx3, "style"), _d(sx2, sx3)))
         imp = g("imp")
         refs = _get(imp, "doc", "references") or []
         r0 = refs[0] if refs else {}

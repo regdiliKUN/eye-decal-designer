@@ -31,7 +31,7 @@ TOOLS = [("select", "选择", "V", "移动/缩放/旋转：拖框内移动；拖
          ("direct", "直接选择", "A", "改锚点：点或框选锚点（Shift 加选），拖动一起移动；拖平滑点的手柄另一侧跟着转，按住 Alt 单独拖；双击锚点切换角点/平滑点；Delete 删锚点；方向键微移。"),
          ("pen", "钢笔", "P", "单击加角点，拖动拉出曲线（拖动时按 Alt 只动出向手柄，Shift 约束 45°）；点回起点闭合，回车/Esc 结束；Ctrl+Z 或退格撤上一个点。选中路径后：点线段加锚点，点锚点删锚点，点开放端点接着画；按住 Ctrl 临时直接选择。"),
          ("ellipse", "椭圆", "L", "拖出椭圆：Shift 正圆，Alt 从中心画。"),
-         ("pick", "吸管", "I", "点一下取色，给当前色块和选中的形状（选了渐变色标就给色标）。默认取参考图原色（不受透明度、上层图形影响）。其他工具里按住 Alt 点空白处也能临时吸色；对照窗里也能吸。"),
+         ("pick", "吸管", "I", "点一下取色，颜色只放进当前色块（填色或描边），不改任何形状；用油漆桶（K）点形状上色。默认取参考图原色（不受透明度、上层图形影响）。其他工具里按住 Alt 点击也能临时吸色；对照窗里也能吸。"),
          ("bucket", "油漆桶", "K", "点形状：填当前填色；Shift+点：上当前描边。"),
          ("gradient", "渐变", "G", "在形状上拖出渐变：线性是起点→终点，径向是圆心→外圈（填色类型选“径向渐变”时）。Shift 约束 45°。"),
          ("hand", "抓手", "H", "拖动画面；任何工具下按住空格也能临时拖动。"),
@@ -212,10 +212,16 @@ class Canvas(QGraphicsView):
         dy = e.angleDelta().y()
         if e.modifiers() & Qt.ShiftModifier or dy == 0:
             delta = dy or e.angleDelta().x()
+            self.auto_fit = False
             sb = self.horizontalScrollBar()
             sb.setValue(sb.value() - delta)
             return
         self.zoom_by(1.2 ** (dy / 120.0), e.position().toPoint())
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if getattr(self, "auto_fit", False):
+            QTimer.singleShot(0, self.win.fit_view)    # e.g. the window was maximised / docks moved after start-up
 
     def zoom_by(self, f, vpos=None):
         """Zoom by factor f keeping the scene point under viewport position vpos where it is (the view centre when
@@ -224,6 +230,7 @@ class Canvas(QGraphicsView):
         s = self.scale_px() * f
         if not 0.5 < s < 20000:
             return
+        self.auto_fit = False
         if vpos is None:
             vpos = self.viewport().rect().center()
         anchor = self.mapToScene(vpos)
@@ -391,6 +398,7 @@ class Canvas(QGraphicsView):
             self.horizontalScrollBar().setValue(self.horizontalScrollBar().value() - d.x())
             self.verticalScrollBar().setValue(self.verticalScrollBar().value() - d.y())
             self.op = ("pan", p)
+            self.auto_fit = False
             return
         if self.op:
             w.drag(self.op, pt, e.modifiers())
@@ -694,7 +702,7 @@ class Swatches(QWidget):
         w = self.which_at(e.position())
         if w:
             self.win.active_swatch = w
-            self.win.choose_color(w)
+            self.win.choose_color(w, swatch_only=True)
 
 
 # ======================================================================= dialogs
@@ -1404,7 +1412,7 @@ class MainWindow(QMainWindow):
                 clip = "（剪切到 %s）" % (cs["name"] if cs else "?")
             top = QTreeWidgetItem([L["name"] + clip, "图层·%d" % len(L["shapes"]), "%d%%" % round(L.get("opacity", 100)), "", ""])
             top.setData(0, Qt.UserRole, ("layer", li))
-            top.setFlags(top.flags() | Qt.ItemIsUserCheckable)
+            top.setFlags(top.flags() | Qt.ItemIsUserCheckable | Qt.ItemIsEditable)
             top.setCheckState(3, Qt.Checked if L.get("visible", True) else Qt.Unchecked)
             top.setCheckState(4, Qt.Checked if L.get("locked") else Qt.Unchecked)
             if li == self.cur_layer:
@@ -2418,11 +2426,15 @@ class MainWindow(QMainWindow):
             self.refresh_props()
             self.swatches.update()
 
-    def choose_color(self, which):
+    def choose_color(self, which, swatch_only=False):
         cur = self.current_swatch_color() if which == self.active_swatch else None
         c = QColorDialog.getColor(cur or QColor("#ffffff"), self, "选择颜色")
         if c.isValid():
-            self.apply_color(c.name(), which)
+            if swatch_only:
+                self.active_swatch = which
+                self.load_swatch(c.name())
+            else:
+                self.apply_color(c.name(), which)
 
     def hex_entered(self, which):
         e = self.p_fill_hex if which == "fill" else self.p_stroke_hex
@@ -2441,18 +2453,26 @@ class MainWindow(QMainWindow):
         col = f["color"] if f.get("type") == "solid" else (f["stops"][0][1] if core.is_gradient(f) else None)
         nst = {"color": col, "width": (st or {}).get("width", 0.03), "cap": "round", "join": "round"} if col else None
         self.style = {"fill": nf, "stroke": nst}
-        self.apply_style_to_selection()
+        self.swatches_changed()
 
     def default_swatch(self):
         self.style = {"fill": core.solid("#ffffff"), "stroke": {"color": "#000000", "width": 0.03, "cap": "round", "join": "round"}}
-        self.apply_style_to_selection()
+        self.swatches_changed()
 
     def none_swatch(self):
         if self.active_swatch == "fill":
             self.style["fill"] = {"type": "none"}
         else:
             self.style["stroke"] = None
-        self.apply_style_to_selection(only=self.active_swatch)
+        self.swatches_changed()
+
+    def swatches_changed(self):
+        """X / D / / and the swatch colour dialog only change the swatches (the colours for the bucket and new shapes);
+        selected shapes keep their colours - change those with the bucket or in the properties panel."""
+        self.swatches.update()
+        if not self.targets():
+            self.refresh_props()
+        self.st_tip.setText("色块已改；用油漆桶（K）点形状上色，或直接画新形状")
 
     def apply_style_to_selection(self, only=None):
         shapes = self.targets()
@@ -2744,8 +2764,9 @@ class MainWindow(QMainWindow):
         lock = item.checkState(4) == Qt.Checked
         if kind == "layer":
             L = self.doc["layers"][v]
-            if vis != L.get("visible", True) or lock != bool(L.get("locked")):
-                QTimer.singleShot(0, lambda: self.change(lambda: L.update(visible=vis, locked=lock)))
+            name = item.text(0).split("（剪切到")[0].strip() or L["name"]      # the clip note is display only
+            if vis != L.get("visible", True) or lock != bool(L.get("locked")) or name != L["name"]:
+                QTimer.singleShot(0, lambda: self.change(lambda: L.update(visible=vis, locked=lock, name=name)))
         else:
             _, s = core.find_shape(self.doc, v)
             if s is None:
@@ -3000,7 +3021,12 @@ class MainWindow(QMainWindow):
             e.ignore()
             return
         e.acceptProposedAction()
+        # finish the drop first (Explorer waits for it), then import / ask questions
+        QTimer.singleShot(0, lambda: self.handle_dropped(paths))
+
+    def handle_dropped(self, paths):
         self.activateWindow()
+        self.raise_()
         # an EyeDecal design (SVG with our data, or an old .json) opens; pictures and plain SVGs become references
         designs = [p for p in paths if p.lower().endswith(".json") or (p.lower().endswith(".svg") and core.has_metadata(p))]
         refs = [p for p in paths if p not in designs]
@@ -3300,12 +3326,14 @@ class MainWindow(QMainWindow):
         d = self.doc
         self.scene.setSceneRect(self.art.sync())
         self.view.fitInView(QRectF(-0.06 * d["width"], -0.08 * d["height"], 1.12 * d["width"], 1.16 * d["height"]), Qt.KeepAspectRatio)
+        self.view.auto_fit = True                 # keep fitting on window / dock resizes until the user zooms or pans
         self.update_status()
 
     def actual_size(self):
         dpi = self.logicalDpiX() or 96
         cur = self.view.scale_px()
         self.view.scale((dpi / 25.4) / cur, (dpi / 25.4) / cur)
+        self.view.auto_fit = False
         self.update_status()
 
     def toggle_board(self):

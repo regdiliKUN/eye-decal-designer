@@ -690,15 +690,19 @@ def check(r, ck):
         T("%s opens the colour dialog 选择颜色" % label, ["dlg_" + name], lambda s: (
             _g(s, "modal", "class") == "QColorDialog" and _g(s, "modal", "title") == "选择颜色", s.get("modal")))
 
-        def dlg_done(a, b, which=which, col=col):
+        def dlg_done(a, b, which=which, col=col, name=name):
             sa, sb_ = shape(a, 1), shape(b, 1)
+            if name == "sw":      # v2.3: the swatch dialog changes only the swatch; the shape is untouched
+                ok = (_dump(sb_) == _dump(sa) and _g(b, "style", "fill") == {"type": "solid", "color": col})
+                return ok and b.get("modal") is None and d_undo(a, b) == 0, (_g(b, "style", "fill"), b.get("modal"), d_undo(a, b))
             if which == "fill":
                 ok = _g(sb_, "fill") == {"type": "solid", "color": col} and _dump(_g(sb_, "stroke")) == _dump(_g(sa, "stroke"))
             else:
                 ok = (str(_g(sb_, "stroke", "color")).lower() == col and abs(_sw(sb_) - _sw(sa)) < 1e-12
                       and _dump(_g(sb_, "fill")) == _dump(_g(sa, "fill")))
             return ok and b.get("modal") is None and d_undo(a, b) == 1, (_g(sb_, which), b.get("modal"), d_undo(a, b))
-        T("HTML %s + Enter in that dialog sets SA's %s only (dialog closed, one undo step)" % (col, which),
+        T(("HTML %s + Enter in the swatch dialog sets only the fill swatch (SA unchanged, no undo step)" % col) if name == "sw" else
+          ("HTML %s + Enter in that dialog sets SA's %s only (dialog closed, one undo step)" % (col, which)),
           [prev, name + "_done"], dlg_done)
 
     # ================= Ctrl+Shift+E

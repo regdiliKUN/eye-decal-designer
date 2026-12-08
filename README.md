@@ -48,7 +48,7 @@ python -m PyInstaller --noconfirm --windowed --name 眼贴设计器 --icon eyede
 ## 测试
 
 - `tests/test_core.py`、`tests/test_gui.py`：离屏测试（Qt offscreen，不动真实鼠标）。部分用例会用到作者本机的参考图路径，换机器需要改 `REF`。
-- `vmtest/`：在 VMware 测试虚拟机里用**真实鼠标键盘**跑的界面测试框架（10 组约 810 项检查），说明见 `vmtest/README_agents.md`。
+- `vmtest/`：在 VMware 测试虚拟机里用**真实鼠标键盘**跑的界面测试框架（13 组 892 项检查，含完整工作流、全部菜单快捷键、健壮性压力），说明见 `vmtest/README_agents.md`。
   应用里的 `eyedecal/testhook.py` 只在设置了环境变量 `EYEDECAL_TESTHOOK` 时启用，只读状态，不改文档。
 - `ai_test/run_ai_test.py`：用本机 Illustrator 打开导出的 .ai，逐项读回并和本软件渲染逐像素对比。
 
