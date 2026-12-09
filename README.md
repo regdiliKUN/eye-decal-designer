@@ -55,4 +55,4 @@ python -m PyInstaller --noconfirm --windowed --name 眼贴设计器 --icon eyede
 
 ## 许可
 
-MIT
+AGPL-3.0
