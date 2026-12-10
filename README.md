@@ -1,3 +1,5 @@
+**简体中文** | [English](README.en.md) | [日本語](README.ja.md)
+
 # 眼贴设计器 EyeDecal Designer
 
 给手办画眼睛水贴的 Windows 桌面软件：把角色立绘、手办照片当参考图叠在画板下面，用 Illustrator 那样的钢笔描出眼睛，
