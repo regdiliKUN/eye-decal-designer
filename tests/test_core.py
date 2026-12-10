@@ -4,6 +4,8 @@ import sys
 import tempfile
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+if os.path.isdir(r"C:\Windows\Fonts"):                     # real fonts: offscreen text widths match the real window
+    os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
 import tempfile as _tf
 os.environ.setdefault("EYEDECAL_TESTHOOK", _tf.mkdtemp(prefix="eyedecal_prefs_"))   # keep real settings untouched
 os.environ.setdefault("EYEDECAL_LANG", "zh")      # assertions below match the Chinese interface
@@ -98,6 +100,38 @@ def test_i18n_complete():
     unused = sorted(set(i18n.TEXTS) - keys)
     assert len(unused) == 1 and unused[0].startswith("界面语言已切换"), unused   # used via i18n.T_in()
     print("i18n: %d texts, all translated" % len(keys))
+
+
+def test_language_detection():
+    """System UI language -> interface language, and the order env > remembered setting > system."""
+    from eyedecal import i18n
+    cases = {("zh-CN",): "zh", ("zh-Hans-CN", "en-US"): "zh", ("zh-TW",): "zh", ("ja-JP",): "ja", ("ja",): "ja",
+             ("en-US",): "en", ("en-GB",): "en", ("de-DE",): "en", ("ko-KR", "ja-JP"): "ja", ("fr-FR", "zh-CN"): "zh",
+             (): "en", ("",): "en"}
+    for tags, want in cases.items():
+        assert i18n.lang_from_tags(list(tags)) == want, (tags, i18n.lang_from_tags(list(tags)), want)
+    hook = tempfile.mkdtemp(prefix="eyedecal_lang_")
+    old = {k: os.environ.get(k) for k in ("EYEDECAL_LANG", "EYEDECAL_TESTHOOK")}
+    try:
+        os.environ["EYEDECAL_TESTHOOK"] = hook
+        os.environ.pop("EYEDECAL_LANG", None)
+        assert i18n.detect() == "zh"                      # test hook without a saved choice: Chinese
+        from eyedecal import prefs
+        prefs.Prefs().set("lang", "ja")
+        assert i18n.saved_lang() == "ja" and i18n.detect() == "ja"
+        os.environ["EYEDECAL_LANG"] = "en"
+        assert i18n.detect() == "en"                      # environment wins
+        os.environ["EYEDECAL_LANG"] = "xx"
+        assert i18n.detect() == "ja"                      # unknown value ignored
+        prefs.Prefs().set("lang", "fr")
+        assert i18n.saved_lang() is None
+    finally:
+        for k, v in old.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+    print("language detection ok")
 
 
 if __name__ == "__main__":

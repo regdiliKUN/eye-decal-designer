@@ -13,18 +13,26 @@ LANGS = [("zh", "简体中文"), ("en", "English"), ("ja", "日本語")]
 _lang = None
 
 
+def lang_from_tags(tags):
+    """First supported language among the system's preferred UI languages (BCP-47 tags such as "ja-JP", "zh-Hans-CN")."""
+    for t in tags or []:
+        t = (t or "").lower()
+        if t.startswith("zh"):
+            return "zh"                   # Traditional Chinese readers get Simplified Chinese rather than English
+        if t.startswith("ja"):
+            return "ja"
+        if t.startswith("en"):
+            return "en"
+    return "en"
+
+
 def system_lang():
     try:
         from PySide6.QtCore import QLocale
-        langs = QLocale.system().uiLanguages() or [QLocale.system().name()]
-        first = (langs[0] or "").lower()
+        tags = list(QLocale.system().uiLanguages()) or [QLocale.system().name()]
     except Exception:
-        first = ""
-    if first.startswith("zh"):
-        return "zh"
-    if first.startswith("ja"):
-        return "ja"
-    return "en"
+        tags = []
+    return lang_from_tags(tags)
 
 
 def saved_lang():
@@ -252,9 +260,9 @@ TEXTS = {
                                  "形を右クリックで「レイヤーへ移動」。名前をダブルクリックで名前変更。"),
     "（剪切到 %s）": (" (clipped to %s)", "（クリップ：%s）"),
     "图层·%d": ("Layer · %d", "レイヤー・%d"),
-    "矢量椭圆": ("Vector ellipse", "ベクター楕円形"),
-    "矢量路径": ("Vector path", "ベクターパス"),
-    "矢量线": ("Vector line", "ベクター線"),
+    "矢量椭圆": ("Ellipse", "楕円形"),
+    "矢量路径": ("Path", "パス"),
+    "矢量线": ("Open path", "オープンパス"),
     "图层：%s": ("Layer: %s", "レイヤー：%s"),
     "删除图层": ("Delete Layer", "レイヤーを削除"),
     "图层 %d": ("Layer %d", "レイヤー %d"),
@@ -398,7 +406,7 @@ TEXTS = {
     "路径 %d": ("Path %d", "パス %d"),
     "椭圆 %d": ("Ellipse %d", "楕円形 %d"),
     "，%d 段": (", %d subpaths", "、%d サブパス"),
-    "矢量路径 · %d 个锚点 · %s%s": ("Vector path · %d anchors · %s%s", "ベクターパス · アンカー %d 個 · %s%s"),
+    "矢量路径 · %d 个锚点 · %s%s": ("Vector path · %d anchors · %s%s", "ベクターパス・アンカー %d 個・%s%s"),
     "闭合": ("closed", "クローズ"),
     "开放": ("open", "オープン"),
     "无填色": ("no fill", "塗りなし"),

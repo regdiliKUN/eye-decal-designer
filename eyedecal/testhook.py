@@ -5,6 +5,7 @@ An external runner (real mouse/keyboard input inside a test VM) writes req_<id>.
   {"cmd": "resolve", "targets": [...]}  -> physical screen points for {"mm": [x, y]} or {"w": name, "fx", "fy", "dx", "dy"}
   {"cmd": "setup", "maximize": true}    -> window placement only (no document changes)
   {"cmd": "grab", "path": "..."}        -> Qt rendering of the main window to a PNG
+  {"cmd": "clip"}                       -> visible texts that do not fit their widget (interface-language layout check)
 It never edits the document: every edit in a test must come from real input events."""
 import glob
 import json
@@ -13,7 +14,8 @@ import re
 
 from PySide6.QtCore import QPoint, QPointF, QRect, QTimer, Qt
 from PySide6.QtWidgets import (QAbstractButton, QAbstractItemView, QAbstractSpinBox, QApplication, QCheckBox, QComboBox,
-                               QDockWidget, QLineEdit, QMenu, QPushButton, QRadioButton, QSlider, QToolBar, QToolTip)
+                               QDockWidget, QLineEdit, QMenu, QPushButton, QRadioButton, QSlider, QToolBar, QToolTip,
+                               QWidget)
 
 
 def install(win, folder):
@@ -54,6 +56,91 @@ def _poll(win):
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(resp, f, ensure_ascii=False, default=str)
         os.replace(tmp, os.path.join(d, "resp_%s.json" % req.get("id")))
+
+
+def clipped_texts(win):
+    """Visible widget texts wider than the room they have (main window, open dialogs, open menus)."""
+    from PySide6.QtWidgets import QGroupBox, QHeaderView, QLabel, QStyle, QStyleOptionButton
+    out = []
+    tops = [w for w in QApplication.topLevelWidgets() if w.isVisible()]
+    for top in tops:
+        for c in [top] + top.findChildren(QWidget):
+            if not c.isVisible() or c.width() <= 0:
+                continue
+            fm = c.fontMetrics()
+            where = "%s/%s" % (type(top).__name__, c.objectName() or type(c).__name__)
+            if isinstance(c, QLabel) and c.text() and not c.pixmap():
+                txt = c.text()
+                if c.wordWrap():
+                    if c.hasHeightForWidth() and c.heightForWidth(c.width()) > c.height() + 2:
+                        out.append({"w": where, "text": txt, "need_h": c.heightForWidth(c.width()), "h": c.height()})
+                    elif not c.hasHeightForWidth():
+                        need = QLabel.heightForWidth(c, c.contentsRect().width())
+                        if need > c.contentsRect().height() + 2 and not c.toolTip():
+                            out.append({"w": where, "text": txt, "need_h": need, "h": c.height()})
+                elif "<" not in txt:
+                    need = max(fm.horizontalAdvance(line) for line in txt.split(chr(10)))
+                    if need > c.contentsRect().width() + 1:
+                        out.append({"w": where, "text": txt, "need": need, "have": c.contentsRect().width()})
+            elif isinstance(c, (QCheckBox, QRadioButton)) and c.text():
+                if c.sizeHint().width() > c.width() + 1:
+                    out.append({"w": where, "text": c.text(), "need": c.sizeHint().width(), "have": c.width()})
+            elif isinstance(c, QAbstractButton) and c.text() and not isinstance(c, (QCheckBox, QRadioButton)) and not (
+                    hasattr(c, "toolButtonStyle") and c.toolButtonStyle() == Qt.ToolButtonIconOnly and not c.icon().isNull()):
+                need = fm.horizontalAdvance(_clean(c.text()) if "&" in c.text() else c.text()) + 6
+                if need > c.width() + 1 and len(c.text()) > 1:
+                    out.append({"w": where, "text": c.text(), "need": need, "have": c.width()})
+            elif isinstance(c, QComboBox) and c.currentText():
+                need = fm.horizontalAdvance(c.currentText()) + 6
+                have = c.width() - c.style().pixelMetric(QStyle.PM_MenuButtonIndicator, None, c) - 8
+                if need > have:
+                    out.append({"w": where, "text": c.currentText(), "need": need, "have": have})
+            elif isinstance(c, QGroupBox) and c.title():
+                if fm.horizontalAdvance(c.title()) + 12 > c.width():
+                    out.append({"w": where, "text": c.title(), "need": fm.horizontalAdvance(c.title()) + 12, "have": c.width()})
+            elif isinstance(c, QHeaderView) and c.model() is not None and c.orientation() == Qt.Horizontal:
+                margin = 2 * c.style().pixelMetric(QStyle.PM_HeaderMargin, None, c)
+                for i in range(c.count()):
+                    if c.isSectionHidden(i) or c.sectionResizeMode(i) == QHeaderView.ResizeToContents:
+                        continue                          # sized from its own text by Qt
+                    t = c.model().headerData(i, Qt.Horizontal)
+                    if t and fm.horizontalAdvance(str(t)) + margin > c.sectionSize(i):
+                        out.append({"w": where, "text": str(t), "need": fm.horizontalAdvance(str(t)) + margin, "have": c.sectionSize(i)})
+            elif isinstance(c, QDockWidget) and c.windowTitle():
+                if fm.horizontalAdvance(c.windowTitle()) + 50 > c.width():
+                    out.append({"w": where, "text": c.windowTitle(), "need": fm.horizontalAdvance(c.windowTitle()) + 50, "have": c.width()})
+    return out
+
+
+def visible_texts(win):
+    """Interface texts currently on screen (for checking that a language has no untranslated text)."""
+    from PySide6.QtWidgets import QGroupBox, QHeaderView, QLabel
+    out = set()
+    for a in win.menuBar().actions():
+        out.add(a.text())
+    for top in [w for w in QApplication.topLevelWidgets() if w.isVisible()]:
+        if isinstance(top, QMenu):
+            out.update(a.text() for a in top.actions() if a.text())
+        out.add(top.windowTitle())
+        for c in top.findChildren(QWidget):
+            if not c.isVisible():
+                continue
+            if isinstance(c, QLabel):
+                out.add(c.text())
+            elif isinstance(c, QAbstractButton):
+                out.add(c.text())
+                out.add(c.toolTip())
+            elif isinstance(c, QComboBox):
+                out.update(c.itemText(i) for i in range(c.count()))
+            elif isinstance(c, QGroupBox):
+                out.add(c.title())
+            elif isinstance(c, QDockWidget):
+                out.add(c.windowTitle())
+            elif isinstance(c, QHeaderView) and c.model() is not None:
+                out.update(str(c.model().headerData(i, c.orientation()) or "") for i in range(c.count()))
+            elif isinstance(c, QToolBar):
+                out.update(a.toolTip() for a in c.actions())
+    return sorted(t for t in out if t)
 
 
 def _clean(t):
@@ -331,6 +418,9 @@ def _handle(win, req):
     if cmd == "grab":
         win.grab().save(req["path"])
         return {"ok": True}
+    if cmd == "clip":
+        return {"clipped": clipped_texts(win), "texts": visible_texts(win), "font": QApplication.font().families(),
+                "font_px": QApplication.font().pointSizeF()}
     if cmd == "ping":
         return {"ok": True}
     return {"error": "unknown cmd %s" % cmd}

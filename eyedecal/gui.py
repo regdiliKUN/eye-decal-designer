@@ -801,6 +801,32 @@ class NewDialog(QDialog):
         f.addRow(bb)
 
 
+class HelpDialog(QDialog):
+    """F1 help: scrolls instead of growing past the screen (English / Japanese text is much longer than Chinese)."""
+
+    def __init__(self, parent, title, text):
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        lay = QVBoxLayout(self)
+        lab = QLabel(text)
+        lab.setWordWrap(True)
+        lab.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        lab.setContentsMargins(4, 4, 4, 4)
+        sc = QScrollArea()
+        sc.setWidget(lab)
+        sc.setWidgetResizable(True)
+        sc.setFrameShape(QFrame.NoFrame)
+        sc.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        lay.addWidget(sc)
+        bb = QDialogButtonBox(QDialogButtonBox.Ok)
+        bb.accepted.connect(self.accept)
+        lay.addWidget(bb)
+        w = 640
+        need = lab.heightForWidth(w) + bb.sizeHint().height() + 40
+        scr = (parent.screen() if parent is not None else QApplication.primaryScreen()).availableGeometry()
+        self.resize(w + sc.verticalScrollBar().sizeHint().width() + 30, min(need, int(scr.height() * 0.85)))
+
+
 class ExportDialog(QDialog):
     def __init__(self, parent, kind, doc, last):
         super().__init__(parent)
@@ -3585,7 +3611,7 @@ class MainWindow(QMainWindow):
                   T("Ctrl+0 适合窗口；Ctrl+1 实际大小；滚轮缩放，Shift+滚轮左右滚动；空格或中键拖动画面"),
                   T("视图 → 轮廓模式（Ctrl+Shift+Y）/ 图稿半透明：描摹时不挡参考图"),
                   T("Ctrl+S 保存为 SVG（普通矢量图，可再编辑）；另存为可直接选 PNG / PDF；文件 → 导出 还有 SVG / AI")]
-        QMessageBox.information(self, T("工具和快捷键"), "\n".join(lines))
+        HelpDialog(self, T("工具和快捷键"), "\n".join(lines)).exec()
 
 
 class AppStyle(QProxyStyle):
@@ -3600,6 +3626,17 @@ class AppStyle(QProxyStyle):
 
 def setup_app(app):
     app.setStyle(AppStyle())
+    # Japanese text drawn with a Chinese UI font (or the other way round) gets the wrong glyph shapes for shared kanji,
+    # so prefer a native font for the interface language when the system font is for another script.
+    from PySide6.QtGui import QFontDatabase
+    want = {"ja": ("Yu Gothic UI", "Meiryo UI", "Meiryo", "MS UI Gothic"),
+            "zh": ("Microsoft YaHei UI", "Microsoft YaHei", "SimHei")}.get(i18n.lang(), ())
+    have = set(QFontDatabase.families())
+    fam = next((f for f in want if f in have), None)
+    if fam and app.font().family() not in want:
+        f = app.font()
+        f.setFamilies([fam, app.font().family()])
+        app.setFont(f)
     tr_dirs = [QLibraryInfo.path(QLibraryInfo.TranslationsPath)]
     try:
         import PySide6

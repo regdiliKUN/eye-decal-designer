@@ -24,7 +24,7 @@ Run (only the agent that owns the VM step may do this). Shell commands are limit
 `cd "I:\claude code\eye_decal\vmtest" && python -X utf8 edtest.py start <module>` (returns at once), then
 `python -X utf8 edtest.py collect <module> 540` (Bash timeout 600000) - repeat collect while it prints STILL RUNNING.
 collect prints PASS/FAIL lines and writes `I:\VMShare\ZBTest\eyedecal\out\<TAG>\report.json`, `log.json`,
-`state_<name>.json`, screenshots `<name>.png`. Module names: pen, direct, selectbox (TAG "select"), refs, color, layers, files, gaps.
+`state_<name>.json`, screenshots `<name>.png`. Module names: smoke, pen, direct, selectbox (TAG "select"), refs, color, layers, files, gaps, v23, keys, robust, workflow, v24, i18n (interface languages zh/en/ja). `python -X utf8 run_all.py <modules...>` runs several serially. `readme_shots.py` renders docs/screenshot.en.png / .ja.png.
 The guest screen is 3634x1857 physical (1817x929 logical, 200%); the app starts maximized.
 
 ### Targets
@@ -52,7 +52,7 @@ The guest screen is 3634x1857 physical (1817x929 logical, 200%); the app starts 
 gestures, e.g. pen Alt mid-drag: press, glide, keydown alt, glide, release, keyup alt) · `move {at}` · `hover {at, ms}` ·
 `key {key, mods?, repeat?, after?}` (key names: A-Z 0-9 ENTER ESC TAB DELETE BACKSPACE SPACE LEFT/RIGHT/UP/DOWN F1-F12 SLASH
 LBRACKET RBRACKET EQUALS MINUS COMMA PERIOD; mods "ctrl+shift" etc.) · `keydown/keyup {key}` · `type {text, unicode?}` ·
-`wheel {at, delta (120 per notch, negative = down), mods?, repeat?, horizontal?}` · `wait {ms}` · `files {paths}` (logs sizes) ·
+`wheel {at, delta (120 per notch, negative = down), mods?, repeat?, horizontal?}` · `wait {ms}` · `clip {name}` (hook: cut-off texts + visible texts + UI font -> state `clip_<name>`) · `relaunch` (after View > Language restarts the app: wait for the new process, maximize, focus) · `alivepid` (is the last started process still running) · `files {paths}` (logs sizes) ·
 `copyout {paths}` (copies guest files into the out folder) · `windows` (logs top-level windows + foreground) · `releaseall`.
 mods bits: shift, ctrl, alt. Timing: settings.timing {steps, stepMs, settleMs, dwellMs}.
 

@@ -4,6 +4,8 @@ import sys
 import tempfile
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+if os.path.isdir(r"C:\Windows\Fonts"):                     # real fonts: offscreen text widths match the real window
+    os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
 import tempfile as _tf
 os.environ.setdefault("EYEDECAL_TESTHOOK", _tf.mkdtemp(prefix="eyedecal_prefs_"))   # keep real settings untouched
 os.environ.setdefault("EYEDECAL_LANG", "zh")      # assertions below match the Chinese interface

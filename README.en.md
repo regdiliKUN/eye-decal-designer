@@ -7,7 +7,7 @@ colour them with fills, gradients and strokes, then export at real size (mm) to 
 
 > **Interface language:** Simplified Chinese / English / Japanese (since v2.5). It follows the system language by default; switch it under **View → Language** (remembered). Tool names follow the English Illustrator (Pen Tool, Direct Selection Tool…).
 
-![screenshot](docs/screenshot.png)
+![screenshot](docs/screenshot.en.png)
 
 ## Features
 
@@ -24,7 +24,7 @@ colour them with fills, gradients and strokes, then export at real size (mm) to 
 - **Export**: PNG (DPI, bleed, mirror, white underlayer), PDF (vector, real size), clean SVG, Illustrator script .jsx;
   with Illustrator installed it can generate .ai directly (layers, gradient positions, clipping and hidden items are kept; tested in Illustrator 2026)
 
-See [使用说明.md](使用说明.md) (Chinese) for detailed operation; press F1 in the program for all shortcuts.
+See the [User Guide](使用说明.en.md) for detailed operation; press F1 in the program for all shortcuts.
 
 ## Download
 
@@ -51,7 +51,7 @@ Command-line export (no window): `眼贴设计器.exe --export <file.svg | templ
 ## Tests
 
 - `tests/test_core.py`, `tests/test_gui.py`: off-screen tests (Qt offscreen, no real mouse). Some cases use reference image paths on the author's machine; change `REF` on another machine.
-- `vmtest/`: a UI test framework run with a **real mouse and keyboard** in a VMware test VM (14 groups, about 910 checks, including full workflows, all menu shortcuts and robustness stress tests); see `vmtest/README_agents.md`.
+- `vmtest/`: a UI test framework run with a **real mouse and keyboard** in a VMware test VM (15 groups, about 1000 checks, including full workflows, all menu shortcuts, robustness stress tests and switching between the three interface languages); see `vmtest/README_agents.md`.
   The app's `eyedecal/testhook.py` is enabled only when the environment variable `EYEDECAL_TESTHOOK` is set; it is read-only and does not change documents.
 - `ai_test/run_ai_test.py`: opens the exported .ai in a local Illustrator, reads it back item by item and compares it pixel by pixel with this program's rendering.
 

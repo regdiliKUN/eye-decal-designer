@@ -176,7 +176,36 @@ foreach ($op in $planObj.ops) {
                 $ok = $false; $lay = ''; $fix = ''
                 if ($main) { $ok = $N::Focus($main.Hwnd); $lay = $N::LayoutOf($main.Hwnd); if ($lay -notmatch '0409$') { $fix = $N::ForceEnUs($main.Hwnd) } }
                 $null = HookObj @{ cmd = 'setup'; fit = $true }
+                $script:lastPid = $p.Id
                 L 'start' ([ordered]@{ pid = $p.Id; exe = $exe.Name; focus = $ok; layout = $lay; fix = $fix; main = $(if ($main) { $main.ToString() } else { $null }) }) $null
+            }
+            'relaunch' {
+                # the app restarted itself (View > Language): wait for the old process to exit and the new one to answer
+                $old = $script:lastPid
+                $deadline = [DateTime]::Now.AddSeconds(60)
+                $np = $null
+                while ([DateTime]::Now -lt $deadline) {
+                    $alive = Get-Process -Id $old -ErrorAction SilentlyContinue
+                    $np = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($APPDIR, [StringComparison]::OrdinalIgnoreCase) -and $_.Id -ne $old } | Select-Object -First 1
+                    if (-not $alive -and $np) { try { $null = HookObj @{ cmd = 'ping' }; break } catch { } }
+                    Start-Sleep -Milliseconds 300
+                }
+                if (-not $np -or (Get-Process -Id $old -ErrorAction SilentlyContinue)) { throw ('no relaunched instance (old pid ' + $old + ')') }
+                $script:lastPid = $np.Id
+                Start-Sleep -Milliseconds 800
+                $null = HookObj @{ cmd = 'setup'; maximize = $true; fit = $true }
+                Start-Sleep -Milliseconds 700
+                $main = Get-Main
+                $ok = $false
+                if ($main) { $ok = $N::Focus($main.Hwnd); if ($N::LayoutOf($main.Hwnd) -notmatch '0409$') { $null = $N::ForceEnUs($main.Hwnd) } }
+                $null = HookObj @{ cmd = 'setup'; fit = $true }
+                L 'relaunch' ([ordered]@{ old = $old; pid = $np.Id; focus = $ok; args = $np.CommandLine }) $null
+            }
+            'alivepid' { $a = [bool](Get-Process -Id $script:lastPid -ErrorAction SilentlyContinue); L 'alivepid' ([ordered]@{ pid = $script:lastPid; alive = $a }) $null }
+            'clip' {
+                $r = Hook @{ cmd = 'clip' }
+                [IO.File]::WriteAllText((Join-Path $OUT ('state_clip_' + [string]$op.name + '.json')), $r.text, (New-Object Text.UTF8Encoding($false)))
+                L 'clip' $op.name $null
             }
             'setup' { $r = Hook @{ cmd = 'setup'; maximize = [bool]$op.maximize; fit = [bool]$op.fit }; L 'setup' $r.text $null }
             'focus' { $main = Get-Main; $ok = $false; if ($main) { $ok = $N::Focus($main.Hwnd) }; L 'focus' $ok $null }
