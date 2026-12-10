@@ -6,6 +6,7 @@ import tempfile
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import tempfile as _tf
 os.environ.setdefault("EYEDECAL_TESTHOOK", _tf.mkdtemp(prefix="eyedecal_prefs_"))   # keep real settings untouched
+os.environ.setdefault("EYEDECAL_LANG", "zh")      # assertions below match the Chinese interface
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import numpy as np
@@ -73,6 +74,30 @@ def test_exports_and_transforms():
     core.transform_shape(e, QTransform().rotate(30))
     assert e["type"] == "path" and len(e["paths"][0]["nodes"]) == 4
     print("exports ok", out)
+
+
+def test_i18n_complete():
+    """Every T("...") literal in the source has English and Japanese text with the same % placeholders."""
+    import ast
+    import re
+    from eyedecal import i18n
+    root = os.path.join(os.path.dirname(__file__), "..", "eyedecal")
+    keys = set()
+    for fn in os.listdir(root):
+        if fn.endswith(".py"):
+            tree = ast.parse(open(os.path.join(root, fn), encoding="utf8").read())
+            for n in ast.walk(tree):
+                if isinstance(n, ast.Call) and getattr(n.func, "id", None) == "T" and n.args and isinstance(n.args[0], ast.Constant):
+                    keys.add(n.args[0].value)
+    missing = sorted(k for k in keys if k not in i18n.TEXTS)
+    assert not missing, missing
+    fmt = re.compile(r"%[-+ #0]*[\d.]*[sdfgx%]")
+    for k, (en, ja) in i18n.TEXTS.items():
+        assert fmt.findall(en) == fmt.findall(k) and fmt.findall(ja) == fmt.findall(k), k
+        assert not re.search("[\u4e00-\u9fff]", en), en
+    unused = sorted(set(i18n.TEXTS) - keys)
+    assert len(unused) == 1 and unused[0].startswith("界面语言已切换"), unused   # used via i18n.T_in()
+    print("i18n: %d texts, all translated" % len(keys))
 
 
 if __name__ == "__main__":

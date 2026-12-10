@@ -19,23 +19,24 @@ from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication
                                QSlider, QSpinBox, QStackedWidget, QTableWidget, QTableWidgetItem, QToolBar,
                                QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from . import core, icons, prefs
+from . import core, i18n, icons, prefs
+from .i18n import T
 
-APP = "眼贴设计器"
+APP = T("眼贴设计器")
 HANDLE_PX = 5
 ROTATE_PX = 22
 NODE_PX = 5
 HIT_PX = 5
 
-TOOLS = [("select", "选择", "V", "移动/缩放/旋转：拖框内移动；拖边或角缩放（Shift 等比，Alt 以中心）；鼠标移到四角外侧旋转（Shift 每次 15°）。空白处拖动框选，Shift+点击加选，Ctrl+点击选参考图，Esc 取消选择。"),
-         ("direct", "直接选择", "A", "改锚点：点或框选锚点（Shift 加选），拖动一起移动；拖平滑点的手柄另一侧跟着转，按住 Alt 单独拖；双击锚点切换角点/平滑点；Delete 删锚点；方向键微移。"),
-         ("pen", "钢笔", "P", "单击加角点，拖动拉出曲线（拖动时按 Alt 只动出向手柄，Shift 约束 45°）；点回起点闭合，回车/Esc 结束；Ctrl+Z 或退格撤上一个点。选中路径后：点线段加锚点，点锚点删锚点，点开放端点接着画；按住 Ctrl 临时直接选择。"),
-         ("ellipse", "椭圆", "L", "拖出椭圆：Shift 正圆，Alt 从中心画。"),
-         ("pick", "吸管", "I", "点一下取色，颜色只放进当前色块（填色或描边），不改任何形状；用油漆桶（K）点形状上色。默认取参考图原色（不受透明度、上层图形影响）。其他工具里按住 Alt 点击也能临时吸色；对照窗里也能吸。"),
-         ("bucket", "油漆桶", "K", "点形状：填当前填色；Shift+点：上当前描边。"),
-         ("gradient", "渐变", "G", "在形状上拖出渐变：线性是起点→终点，径向是圆心→外圈（填色类型选“径向渐变”时）。Shift 约束 45°。"),
-         ("hand", "抓手", "H", "拖动画面；任何工具下按住空格也能临时拖动。"),
-         ("zoom", "缩放", "Z", "按住左右拖动连续缩放（右放大、左缩小）；单击放大，Alt+单击或右键单击缩小。任何工具下滚轮都能缩放，Shift+滚轮左右滚动，Ctrl+0 适合窗口。")]
+TOOLS = [("select", T("选择"), "V", T("移动/缩放/旋转：拖框内移动；拖边或角缩放（Shift 等比，Alt 以中心）；鼠标移到四角外侧旋转（Shift 每次 15°）。空白处拖动框选，Shift+点击加选，Ctrl+点击选参考图，Esc 取消选择。")),
+         ("direct", T("直接选择"), "A", T("改锚点：点或框选锚点（Shift 加选），拖动一起移动；拖平滑点的手柄另一侧跟着转，按住 Alt 单独拖；双击锚点切换角点/平滑点；Delete 删锚点；方向键微移。")),
+         ("pen", T("钢笔"), "P", T("单击加角点，拖动拉出曲线（拖动时按 Alt 只动出向手柄，Shift 约束 45°）；点回起点闭合，回车/Esc 结束；Ctrl+Z 或退格撤上一个点。选中路径后：点线段加锚点，点锚点删锚点，点开放端点接着画；按住 Ctrl 临时直接选择。")),
+         ("ellipse", T("椭圆"), "L", T("拖出椭圆：Shift 正圆，Alt 从中心画。")),
+         ("pick", T("吸管"), "I", T("点一下取色，颜色只放进当前色块（填色或描边），不改任何形状；用油漆桶（K）点形状上色。默认取参考图原色（不受透明度、上层图形影响）。其他工具里按住 Alt 点击也能临时吸色；对照窗里也能吸。")),
+         ("bucket", T("油漆桶"), "K", T("点形状：填当前填色；Shift+点：上当前描边。")),
+         ("gradient", T("渐变"), "G", T("在形状上拖出渐变：线性是起点→终点，径向是圆心→外圈（填色类型选“径向渐变”时）。Shift 约束 45°。")),
+         ("hand", T("抓手"), "H", T("拖动画面；任何工具下按住空格也能临时拖动。")),
+         ("zoom", T("缩放"), "Z", T("按住左右拖动连续缩放（右放大、左缩小）；单击放大，Alt+单击或右键单击缩小。任何工具下滚轮都能缩放，Shift+滚轮左右滚动，Ctrl+0 适合窗口。"))]
 TOOL_TIPS = {k: t for k, _, _, t in TOOLS}
 
 
@@ -294,7 +295,7 @@ class Canvas(QGraphicsView):
             return
         if e.key() == Qt.Key_Alt:
             self.alt = False
-            if self.win.st_tip.text().startswith("吸管：") and self.win.tool != "pick":   # hover preview only
+            if self.win.st_tip.text().startswith(T("吸管：")) and self.win.tool != "pick":   # hover preview only
                 self.win.st_tip.setText(TOOL_TIPS.get(self.win.tool, ""))
             self.win.pick_preview = None
             self.update_cursor(self.hover)
@@ -410,9 +411,9 @@ class Canvas(QGraphicsView):
         if self.picking(pt, e.modifiers()):
             col, src = w.sample(pt, e.position().toPoint())
             w.pick_preview = (pt, col)
-            w.st_tip.setText("吸管：%s（%s）" % (col.name() if col else "—", src))
+            w.st_tip.setText(T("吸管：%s（%s）") % (col.name() if col else "—", src))
         else:
-            if w.pick_preview is not None and w.st_tip.text().startswith("吸管："):
+            if w.pick_preview is not None and w.st_tip.text().startswith(T("吸管：")):
                 w.st_tip.setText(TOOL_TIPS.get(w.tool, ""))
             w.pick_preview = None
         if w.tool in ("pen", "pick") or w.pick_preview is not None or self.alt:
@@ -625,7 +626,7 @@ class CompareView(QGraphicsView):
             col = image_color(self.image, p.x(), p.y(), self.win.sample_r)
             if col is not None:
                 self.win.load_swatch(col.name())
-                self.win.st_tip.setText("从对照窗吸到 %s（原图颜色）" % col.name())
+                self.win.st_tip.setText(T("从对照窗吸到 %s（原图颜色）") % col.name())
             return
         super().mousePressEvent(e)
 
@@ -636,7 +637,7 @@ class Swatches(QWidget):
         super().__init__()
         self.win = win
         self.setFixedSize(64, 64)
-        self.setToolTip("填色/描边：单击切换当前（前面的是当前），双击选颜色。X 交换，D 默认，/ 设为无。")
+        self.setToolTip(T("填色/描边：单击切换当前（前面的是当前），双击选颜色。X 交换，D 默认，/ 设为无。"))
 
     def fill_rect(self):
         return QRectF(4, 4, 36, 36)
@@ -708,14 +709,76 @@ class Swatches(QWidget):
             self.win.choose_color(w, swatch_only=True)
 
 
+class FitWidthScroll(QScrollArea):
+    """Vertical-only scroll area that is never narrower than its content, so rows are not cut off at the right
+    (English / Japanese labels are wider than Chinese ones)."""
+
+    def minimumSizeHint(self):
+        h = super().minimumSizeHint()
+        w = self.widget()
+        if w is None:
+            return h
+        return QSize(w.minimumSizeHint().width() + self.verticalScrollBar().sizeHint().width() + 2, h.height())
+
+    def eventFilter(self, o, e):
+        if o is self.widget() and e.type() == QEvent.LayoutRequest:
+            self.updateGeometry()
+        return super().eventFilter(o, e)
+
+
+class WrapLabel(QLabel):
+    """Hint text that wraps onto extra lines at the width it actually has (a plain word-wrapped QLabel
+    would ask for the height of its narrowest layout)."""
+
+    def __init__(self, text="", width=800, lines=0):
+        super().__init__(text)
+        self.setWordWrap(True)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        self._w = width
+        self._lines = lines                      # >0: fixed height (status bar must not resize the canvas mid-drag)
+
+    def _h(self):
+        if self._lines:
+            return self._lines * self.fontMetrics().lineSpacing() + 4
+        return max(self.fontMetrics().height(), super().heightForWidth(self._w))
+
+    def _sync_tip(self):
+        if self._lines:                          # text that does not fit is still readable on hover
+            self.setToolTip(self.text() if super().heightForWidth(self._w) > self._h() else "")
+
+    def hasHeightForWidth(self):
+        return False                             # layouts must use sizeHint() (the height at the real width)
+
+    def heightForWidth(self, w):
+        return -1
+
+    def sizeHint(self):
+        return QSize(0, self._h())
+
+    def minimumSizeHint(self):
+        return QSize(0, self._h())
+
+    def setText(self, text):
+        super().setText(text)
+        self._sync_tip()
+        self.updateGeometry()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if e.size().width() != self._w:
+            self._w = e.size().width()
+            self._sync_tip()
+            self.updateGeometry()
+
+
 # ======================================================================= dialogs
 class NewDialog(QDialog):
     def __init__(self, parent):
         super().__init__(parent)
-        self.setWindowTitle("新建")
+        self.setWindowTitle(T("新建"))
         f = QFormLayout(self)
-        self.blank = QRadioButton("空白画板（导入参考图后用钢笔、椭圆自己画）")
-        self.tpl = QRadioButton("示例：Lagoon 眼睛（4 个图层，可改，主要用来试功能）")
+        self.blank = QRadioButton(T("空白画板（导入参考图后用钢笔、椭圆自己画）"))
+        self.tpl = QRadioButton(T("示例：Lagoon 眼睛（4 个图层，可改，主要用来试功能）"))
         self.blank.setChecked(True)
         f.addRow(self.blank)
         f.addRow(self.tpl)
@@ -729,8 +792,8 @@ class NewDialog(QDialog):
         self.h.setDecimals(2)
         self.h.setValue(7)
         self.h.setSuffix(" mm")
-        f.addRow("画板宽度", self.w)
-        f.addRow("画板高度", self.h)
+        f.addRow(T("画板宽度"), self.w)
+        f.addRow(T("画板高度"), self.h)
         self.tpl.toggled.connect(lambda on: (self.w.setEnabled(not on), self.h.setEnabled(not on)))
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.accepted.connect(self.accept)
@@ -741,9 +804,9 @@ class NewDialog(QDialog):
 class ExportDialog(QDialog):
     def __init__(self, parent, kind, doc, last):
         super().__init__(parent)
-        self.setWindowTitle("导出 " + kind.upper())
+        self.setWindowTitle(T("导出 ") + kind.upper())
         f = QFormLayout(self)
-        f.addRow(QLabel("成品尺寸：%.2f × %.2f mm（在 文件 → 文档设置 里改）" % (doc["width"], doc["height"])))
+        f.addRow(QLabel(T("成品尺寸：%.2f × %.2f mm（在 文件 → 文档设置 里改）") % (doc["width"], doc["height"])))
         self.dpi = QSpinBox()
         self.dpi.setRange(72, 4800)
         self.dpi.setValue(last.get("dpi", 1200))
@@ -752,14 +815,14 @@ class ExportDialog(QDialog):
         self.bleed.setDecimals(2)
         self.bleed.setSuffix(" mm")
         self.bleed.setValue(last.get("bleed", 0.0))
-        self.mirror = QCheckBox("镜像（反贴 / 背印）")
+        self.mirror = QCheckBox(T("镜像（反贴 / 背印）"))
         self.mirror.setChecked(last.get("mirror", False))
-        self.under = QCheckBox("另外输出白底层（文件名加 _白底）")
+        self.under = QCheckBox(T("另外输出白底层（文件名加 _白底）"))
         self.under.setChecked(last.get("under", False))
         if kind == "png":
-            f.addRow("分辨率 DPI", self.dpi)
+            f.addRow(T("分辨率 DPI"), self.dpi)
         if kind in ("png", "pdf"):
-            f.addRow("出血", self.bleed)
+            f.addRow(T("出血"), self.bleed)
         f.addRow(self.mirror)
         if kind in ("png", "pdf"):
             f.addRow(self.under)
@@ -828,7 +891,7 @@ class MainWindow(QMainWindow):
         self._build_menus()
         self._build_toolbox()
         self._build_docks()
-        self.st_tip = QLabel("")
+        self.st_tip = WrapLabel(lines=1 if i18n.lang() == "zh" else 2)                # long tool hints (English / Japanese) wrap instead of being cut off
         self.st_pos = QLabel("")
         self.statusBar().addWidget(self.st_tip, 1)
         self.statusBar().addPermanentWidget(self.st_pos)
@@ -861,7 +924,7 @@ class MainWindow(QMainWindow):
             return
         try:
             if self.autosave.write(core, self.doc, self.snapshot(), self.path):
-                self.st_pos.setToolTip("自动保存于 %s" % __import__("time").strftime("%H:%M:%S"))
+                self.st_pos.setToolTip(T("自动保存于 %s") % __import__("time").strftime("%H:%M:%S"))
         except Exception:
             pass                                   # never interrupt the user over an autosave problem
 
@@ -871,8 +934,8 @@ class MainWindow(QMainWindow):
         if not orphans:
             return False
         m = orphans[0]
-        src = m.get("path") or "未保存的新文件"
-        r = QMessageBox.question(self, APP, "上次眼贴设计器没有正常退出。\n找到自动保存的设计（%s，%s）。\n要恢复吗？" % (src, m.get("time", "")),
+        src = m.get("path") or T("未保存的新文件")
+        r = QMessageBox.question(self, APP, T("上次眼贴设计器没有正常退出。\n找到自动保存的设计（%s，%s）。\n要恢复吗？") % (src, m.get("time", "")),
                                  QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
         restored = False
         if r == QMessageBox.Yes:
@@ -882,10 +945,10 @@ class MainWindow(QMainWindow):
                 self.reset_after_open(m.get("path"))
                 self.dirty = True
                 self.update_title()
-                self.st_tip.setText("已恢复自动保存的设计（%s）；记得保存" % m.get("time", ""))
+                self.st_tip.setText(T("已恢复自动保存的设计（%s）；记得保存") % m.get("time", ""))
                 restored = True
             except Exception as e:
-                QMessageBox.warning(self, APP, "恢复失败：%s" % e)
+                QMessageBox.warning(self, APP, T("恢复失败：%s") % e)
         for o in orphans:
             prefs.Autosave.discard(o)
         return restored
@@ -894,19 +957,19 @@ class MainWindow(QMainWindow):
         self.recent_menu.clear()
         lst = self.prefs.recent()
         if not lst:
-            a = self.recent_menu.addAction("（没有）")
+            a = self.recent_menu.addAction(T("（没有）"))
             a.setEnabled(False)
             return
         for i, p in enumerate(lst):
             a = self.recent_menu.addAction("&%d  %s" % (i + 1, p))
             a.triggered.connect(lambda checked=False, q=p: self.open_recent(q))
         self.recent_menu.addSeparator()
-        self.recent_menu.addAction("清空列表", lambda: (self.prefs.set_json("recent", []),))
+        self.recent_menu.addAction(T("清空列表"), lambda: (self.prefs.set_json("recent", []),))
 
     def open_recent(self, p):
         if not os.path.exists(p):
             self.prefs.remove_recent(p)
-            QMessageBox.information(self, APP, "文件已经不在了，已从最近列表里去掉：\n" + p)
+            QMessageBox.information(self, APP, T("文件已经不在了，已从最近列表里去掉：\n") + p)
             return
         if self.maybe_save():
             self.open_path(p)
@@ -914,7 +977,7 @@ class MainWindow(QMainWindow):
     def set_sample_size(self, r):
         self.sample_r = r
         self.prefs.set("sample_r", r)
-        self.st_tip.setText("吸管取样：%s" % {0: "单个像素", 1: "3×3 平均", 2: "5×5 平均"}[r])
+        self.st_tip.setText(T("吸管取样：%s") % {0: T("单个像素"), 1: T("3×3 平均"), 2: T("5×5 平均")}[r])
 
     def set_opacity_key(self, d):
         """Photoshop habit: 1..9 = 10..90 %, 0 = 100 % for the selected reference or shapes."""
@@ -922,7 +985,7 @@ class MainWindow(QMainWindow):
         if self.ref_ok(self.sel_ref) and not self.sel:
             r = self.doc["references"][self.sel_ref]
             self.change(lambda: r.__setitem__("opacity", v / 100.0))
-            self.st_tip.setText("参考图不透明度 %d%%" % v)
+            self.st_tip.setText(T("参考图不透明度 %d%%") % v)
             return True
         shapes = self.targets()
         if shapes:
@@ -930,7 +993,7 @@ class MainWindow(QMainWindow):
                 for s in shapes:
                     s["opacity"] = float(v)
             self.change(do)
-            self.st_tip.setText("形状不透明度 %d%%" % v)
+            self.st_tip.setText(T("形状不透明度 %d%%") % v)
             return True
         return False
 
@@ -950,81 +1013,92 @@ class MainWindow(QMainWindow):
 
     def _build_menus(self):
         m = self.menuBar()
-        f = m.addMenu("文件(&F)")
-        self._act(f, "新建…", self.new_doc, "Ctrl+N")
-        self._act(f, "打开…", self.open_doc, "Ctrl+O")
-        self.recent_menu = f.addMenu("最近打开")
+        f = m.addMenu(T("文件(&F)"))
+        self._act(f, T("新建…"), self.new_doc, "Ctrl+N")
+        self._act(f, T("打开…"), self.open_doc, "Ctrl+O")
+        self.recent_menu = f.addMenu(T("最近打开"))
         self.recent_menu.aboutToShow.connect(self.fill_recent_menu)
-        self._act(f, "保存", self.save_doc, "Ctrl+S")
-        self._act(f, "另存为…（SVG / PNG / PDF）", lambda: self.save_doc(True), "Ctrl+Shift+S")
+        self._act(f, T("保存"), self.save_doc, "Ctrl+S")
+        self._act(f, T("另存为…（SVG / PNG / PDF）"), lambda: self.save_doc(True), "Ctrl+Shift+S")
         f.addSeparator()
-        self._act(f, "导入参考图…（可多选：立绘、模型照片）", self.import_reference, "Ctrl+I")
-        ex = f.addMenu("导出")
-        self._act(ex, "导出为 PNG 图片…", lambda: self.export("png"), "Ctrl+Shift+E")
-        self._act(ex, "导出为 PDF（矢量，真实尺寸）…", lambda: self.export("pdf"))
-        self._act(ex, "导出为 SVG（纯净矢量）…", lambda: self.export("svg"))
-        self._act(ex, "导出为 Illustrator .ai（需本机装 Illustrator）…", lambda: self.export("ai"))
-        self._act(ex, "导出 Illustrator 脚本 .jsx…", lambda: self.export("jsx"))
+        self._act(f, T("导入参考图…（可多选：立绘、模型照片）"), self.import_reference, "Ctrl+I")
+        ex = f.addMenu(T("导出"))
+        self._act(ex, T("导出为 PNG 图片…"), lambda: self.export("png"), "Ctrl+Shift+E")
+        self._act(ex, T("导出为 PDF（矢量，真实尺寸）…"), lambda: self.export("pdf"))
+        self._act(ex, T("导出为 SVG（纯净矢量）…"), lambda: self.export("svg"))
+        self._act(ex, T("导出为 Illustrator .ai（需本机装 Illustrator）…"), lambda: self.export("ai"))
+        self._act(ex, T("导出 Illustrator 脚本 .jsx…"), lambda: self.export("jsx"))
         f.addSeparator()
-        self._act(f, "文档设置（画板尺寸）…", self.doc_settings)
+        self._act(f, T("文档设置（画板尺寸）…"), self.doc_settings)
         f.addSeparator()
-        self._act(f, "退出", self.close, "Ctrl+Q")
-        e = m.addMenu("编辑(&E)")
-        self._act(e, "撤销", self.undo, "Ctrl+Z")
-        self._act(e, "重做", self.redo, "Ctrl+Y")
+        self._act(f, T("退出"), self.close, "Ctrl+Q")
+        e = m.addMenu(T("编辑(&E)"))
+        self._act(e, T("撤销"), self.undo, "Ctrl+Z")
+        self._act(e, T("重做"), self.redo, "Ctrl+Y")
         e.addSeparator()
-        self._act(e, "剪切", self.cut, "Ctrl+X")
-        self._act(e, "复制", self.copy, "Ctrl+C")
-        self._act(e, "粘贴", lambda: self.paste(False), "Ctrl+V")
-        self._act(e, "原位粘贴", lambda: self.paste(True), "Ctrl+Shift+V")
-        self._act(e, "删除", self.delete, "Delete")
+        self._act(e, T("剪切"), self.cut, "Ctrl+X")
+        self._act(e, T("复制"), self.copy, "Ctrl+C")
+        self._act(e, T("粘贴"), lambda: self.paste(False), "Ctrl+V")
+        self._act(e, T("原位粘贴"), lambda: self.paste(True), "Ctrl+Shift+V")
+        self._act(e, T("删除"), self.delete, "Delete")
         e.addSeparator()
-        self._act(e, "全选", self.select_all, "Ctrl+A")
-        self._act(e, "取消选择", self.deselect, "Ctrl+Shift+A")
+        self._act(e, T("全选"), self.select_all, "Ctrl+A")
+        self._act(e, T("取消选择"), self.deselect, "Ctrl+Shift+A")
         e.addSeparator()
-        self.act_pick_ref = self._act(e, "吸管取参考图原色（关掉则取屏幕上看到的颜色）", self.toggle_pick_source,
+        self.act_pick_ref = self._act(e, T("吸管取参考图原色（关掉则取屏幕上看到的颜色）"), self.toggle_pick_source,
                                       checkable=True, checked=True)
-        sm = e.addMenu("吸管取样大小")
+        sm = e.addMenu(T("吸管取样大小"))
         grp = QActionGroup(self)
         self.sample_actions = {}
-        for r, text in ((0, "单个像素"), (1, "3×3 平均（默认）"), (2, "5×5 平均（照片有噪点时）")):
+        for r, text in ((0, T("单个像素")), (1, T("3×3 平均（默认）")), (2, T("5×5 平均（照片有噪点时）"))):
             a = QAction(text, self)
             a.setCheckable(True)
             a.triggered.connect(lambda checked=False, k=r: self.set_sample_size(k))
             grp.addAction(a)
             sm.addAction(a)
             self.sample_actions[r] = a
-        o = m.addMenu("对象(&O)")
-        self._act(o, "水平翻转", lambda: self.flip(True))
-        self._act(o, "垂直翻转", lambda: self.flip(False))
-        self.act_scale_strokes = self._act(o, "缩放时线宽跟着缩放（默认不缩放，描摹线宽保持不变）", self.toggle_scale_strokes,
+        o = m.addMenu(T("对象(&O)"))
+        self._act(o, T("水平翻转"), lambda: self.flip(True))
+        self._act(o, T("垂直翻转"), lambda: self.flip(False))
+        self.act_scale_strokes = self._act(o, T("缩放时线宽跟着缩放（默认不缩放，描摹线宽保持不变）"), self.toggle_scale_strokes,
                                            checkable=True, checked=False)
         o.addSeparator()
-        self._act(o, "置于顶层", lambda: self.arrange("top"), "Ctrl+Shift+]")
-        self._act(o, "前移一层", lambda: self.arrange("up"), "Ctrl+]")
-        self._act(o, "后移一层", lambda: self.arrange("down"), "Ctrl+[")
-        self._act(o, "置于底层", lambda: self.arrange("bottom"), "Ctrl+Shift+[")
-        self.move_menu = o.addMenu("移到图层")
+        self._act(o, T("置于顶层"), lambda: self.arrange("top"), "Ctrl+Shift+]")
+        self._act(o, T("前移一层"), lambda: self.arrange("up"), "Ctrl+]")
+        self._act(o, T("后移一层"), lambda: self.arrange("down"), "Ctrl+[")
+        self._act(o, T("置于底层"), lambda: self.arrange("bottom"), "Ctrl+Shift+[")
+        self.move_menu = o.addMenu(T("移到图层"))
         self.move_menu.aboutToShow.connect(lambda: self.fill_move_menu(self.move_menu))
-        v = m.addMenu("视图(&V)")
-        self._act(v, "适合窗口", self.fit_view, "Ctrl+0")
-        self._act(v, "实际大小", self.actual_size, "Ctrl+1")
-        self._act(v, "放大", lambda: self.view.zoom_by(1.25), "Ctrl+=")
-        self._act(v, "缩小", lambda: self.view.zoom_by(0.8), "Ctrl+-")
+        v = m.addMenu(T("视图(&V)"))
+        self._act(v, T("适合窗口"), self.fit_view, "Ctrl+0")
+        self._act(v, T("实际大小"), self.actual_size, "Ctrl+1")
+        self._act(v, T("放大"), lambda: self.view.zoom_by(1.25), "Ctrl+=")
+        self._act(v, T("缩小"), lambda: self.view.zoom_by(0.8), "Ctrl+-")
         v.addSeparator()
-        self.act_outline = self._act(v, "轮廓模式（只看线条，描摹不挡参考图）", self.toggle_outline, "Ctrl+Shift+Y", True, False)
-        self.act_half = self._act(v, "图稿半透明（描摹用，不影响导出）", self.toggle_half, None, True, False)
-        self._act(v, "画板白底", self.toggle_board, None, True, True)
-        h = m.addMenu("帮助(&H)")
-        self._act(h, "工具和快捷键", self.show_help, "F1")
+        self.act_outline = self._act(v, T("轮廓模式（只看线条，描摹不挡参考图）"), self.toggle_outline, "Ctrl+Shift+Y", True, False)
+        self.act_half = self._act(v, T("图稿半透明（描摹用，不影响导出）"), self.toggle_half, None, True, False)
+        self._act(v, T("画板白底"), self.toggle_board, None, True, True)
+        v.addSeparator()
+        lm = v.addMenu(T("界面语言") + ("" if i18n.lang() == "en" else " (Language)"))
+        lg = QActionGroup(self)
+        self.lang_actions = {}
+        for code, label in i18n.LANGS:
+            a = lm.addAction(label)
+            a.setCheckable(True)
+            a.setChecked(code == i18n.lang())
+            a.triggered.connect(lambda checked=False, c=code: self.switch_language(c))
+            lg.addAction(a)
+            self.lang_actions[code] = a
+        h = m.addMenu(T("帮助(&H)"))
+        self._act(h, T("工具和快捷键"), self.show_help, "F1")
         for key, name, sc, tip in TOOLS:
             self._act(None, name, lambda checked=False, k=key: self.set_tool(k), sc)
-        self._act(None, "交换填色描边", self.swap_swatch, "X")
-        self._act(None, "默认颜色", self.default_swatch, "D")
-        self._act(None, "设为无", self.none_swatch, "/")
+        self._act(None, T("交换填色描边"), self.swap_swatch, "X")
+        self._act(None, T("默认颜色"), self.default_swatch, "D")
+        self._act(None, T("设为无"), self.none_swatch, "/")
 
     def _build_toolbox(self):
-        tb = QToolBar("工具")
+        tb = QToolBar(T("工具"))
         tb.setObjectName("tools")
         tb.setOrientation(Qt.Vertical)
         tb.setMovable(False)
@@ -1035,7 +1109,7 @@ class MainWindow(QMainWindow):
         for key, name, sc, tip in TOOLS:
             a = QAction(icons.icon(key), "%s (%s)" % (name, sc), self)
             a.setCheckable(True)
-            a.setToolTip("%s工具（%s）" % (name, sc))
+            a.setToolTip(T("%s工具（%s）") % (name, sc))
             a.setStatusTip(tip)
             a.triggered.connect(lambda checked=False, k=key: self.set_tool(k))
             grp.addAction(a)
@@ -1048,10 +1122,12 @@ class MainWindow(QMainWindow):
         hl = QHBoxLayout(row)
         hl.setContentsMargins(0, 0, 0, 0)
         hl.setSpacing(1)
-        for text, fn, tip in (("⇄", self.swap_swatch, "交换填色和描边（X）"), ("默", self.default_swatch, "默认：白填色、黑描边（D）"),
-                              ("无", self.none_swatch, "当前色块设为无（/）")):
+        for key, text, fn, tip in (("⇄", "⇄", self.swap_swatch, T("交换填色和描边（X）")),
+                                    ("默", i18n.pick("默", "D", "D"), self.default_swatch, T("默认：白填色、黑描边（D）")),
+                                    ("无", i18n.pick("无", "/", "/"), self.none_swatch, T("当前色块设为无（/）"))):
             b = QToolButton()
             b.setText(text)
+            b.setProperty("swkey", key)          # language-independent id for the test hook
             b.setToolTip(tip)
             b.setFixedSize(21, 21)
             b.clicked.connect(fn)
@@ -1059,13 +1135,13 @@ class MainWindow(QMainWindow):
         tb.addWidget(row)
 
     def _build_docks(self):
-        d1 = QDockWidget("图层", self)
+        d1 = QDockWidget(T("图层"), self)
         d1.setObjectName("layers")
         w = QWidget()
         lay = QVBoxLayout(w)
         lay.setContentsMargins(4, 4, 4, 4)
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(["名称", "类型", "不透明", "显", "锁"])
+        self.tree.setHeaderLabels([T("名称"), T("类型"), T("不透明"), T("显"), T("锁")])
         hd = self.tree.header()
         hd.setStretchLastSection(False)
         hd.setSectionResizeMode(0, QHeaderView.Stretch)
@@ -1073,12 +1149,12 @@ class MainWindow(QMainWindow):
             hd.setSectionResizeMode(i, QHeaderView.ResizeToContents)
         for i in (3, 4):
             hd.setSectionResizeMode(i, QHeaderView.Fixed)
-            hd.resizeSection(i, 26)
+            hd.resizeSection(i, max(26, hd.fontMetrics().horizontalAdvance(self.tree.headerItem().text(i)) + 12))
         self.tree.setIndentation(14)
         hi = self.tree.headerItem()
-        hi.setToolTip(1, "图形都是矢量（路径、开放路径、椭圆），导出 PDF / SVG / AI 时保持矢量")
-        hi.setToolTip(3, "显示")
-        hi.setToolTip(4, "锁定")
+        hi.setToolTip(1, T("图形都是矢量（路径、开放路径、椭圆），导出 PDF / SVG / AI 时保持矢量"))
+        hi.setToolTip(3, T("显示"))
+        hi.setToolTip(4, T("锁定"))
         self.tree.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self.tree_menu)
@@ -1086,19 +1162,20 @@ class MainWindow(QMainWindow):
         self.tree.itemChanged.connect(self.tree_changed)
         lay.addWidget(self.tree)
         row = QHBoxLayout()
-        for text, fn, tip in (("新建图层", self.add_layer, "在当前图层上面新建图层"), ("删除", self.delete_tree_item, "删除选中的形状或图层"),
-                              ("上移", lambda: self.arrange("up"), "选中形状上移一层；选中图层时整层上移"),
-                              ("下移", lambda: self.arrange("down"), "选中形状下移一层；选中图层时整层下移")):
+        for text, fn, tip in ((T("新建图层"), self.add_layer, T("在当前图层上面新建图层")), (T("删除"), self.delete_tree_item, T("删除选中的形状或图层")),
+                              (T("上移"), lambda: self.arrange("up"), T("选中形状上移一层；选中图层时整层上移")),
+                              (T("下移"), lambda: self.arrange("down"), T("选中形状下移一层；选中图层时整层下移"))):
             b = QPushButton(text)
             b.setToolTip(tip)
             b.clicked.connect(fn)
             row.addWidget(b)
         lay.addLayout(row)
-        lay.addWidget(QLabel("右键形状可“移到图层”。双击名称可改名。"))
+        hint = WrapLabel(T("右键形状可“移到图层”。双击名称可改名。"), 330)
+        lay.addWidget(hint)
         d1.setWidget(w)
         self.addDockWidget(Qt.LeftDockWidgetArea, d1)
 
-        d2 = QDockWidget("属性", self)
+        d2 = QDockWidget(T("属性"), self)
         d2.setObjectName("props")
         pw = QWidget()
         pl = QVBoxLayout(pw)
@@ -1115,7 +1192,7 @@ class MainWindow(QMainWindow):
         self.stack = QStackedWidget()
         pl.addWidget(self.stack)
         pl.addStretch(1)
-        self.props_scroll = QScrollArea()          # small screens: scroll instead of cutting rows off
+        self.props_scroll = FitWidthScroll()          # small screens: scroll instead of cutting rows off
         self.props_scroll.setWidget(pw)
         self.props_scroll.setWidgetResizable(True)
         self.props_scroll.setFrameShape(QFrame.NoFrame)
@@ -1126,7 +1203,7 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(self._build_layer_page())
         self.stack.addWidget(self._build_ref_page())
 
-        d3 = QDockWidget("参考图", self)
+        d3 = QDockWidget(T("参考图"), self)
         d3.setObjectName("refs")
         rw = QWidget()
         rl = QVBoxLayout(rw)
@@ -1136,18 +1213,18 @@ class MainWindow(QMainWindow):
         self.ref_list.itemChanged.connect(self.ref_list_changed)
         rl.addWidget(self.ref_list)
         row = QHBoxLayout()
-        for text, fn in (("导入…", self.import_reference), ("删除", self.delete_reference), ("适配画板", self.fit_reference)):
+        for text, fn in ((T("导入…"), self.import_reference), (T("删除"), self.delete_reference), (T("适配画板"), self.fit_reference)):
             b = QPushButton(text)
             b.clicked.connect(fn)
             row.addWidget(b)
         rl.addLayout(row)
-        lab = QLabel("勾选=显示。点列表里的参考图（或在画布上 Ctrl+点击）选中它，再用选择工具的外框移动、缩放、旋转；方向键微移。")
+        lab = QLabel(T("勾选=显示。点列表里的参考图（或在画布上 Ctrl+点击）选中它，再用选择工具的外框移动、缩放、旋转；方向键微移。"))
         lab.setWordWrap(True)
         rl.addWidget(lab)
         d3.setWidget(rw)
         self.addDockWidget(Qt.LeftDockWidgetArea, d3)
 
-        d4 = QDockWidget("对照窗", self)
+        d4 = QDockWidget(T("对照窗"), self)
         d4.setObjectName("compare")
         cw = QWidget()
         cl = QVBoxLayout(cw)
@@ -1158,17 +1235,16 @@ class MainWindow(QMainWindow):
         self.cmp_combo.setMinimumContentsLength(10)
         self.cmp_combo.currentIndexChanged.connect(self.compare_changed)
         crow.addWidget(self.cmp_combo, 1)
-        b = QPushButton("翻转")
-        b.setToolTip("左右翻转对照图（对照另一只眼）")
+        b = QPushButton(T("翻转"))
+        b.setToolTip(T("左右翻转对照图（对照另一只眼）"))
         crow.addWidget(b)
         cl.addLayout(crow)
         self.cmp_view = CompareView(self)
         self.cmp_view.setMinimumHeight(120)
         b.clicked.connect(self.cmp_view.flip)
         cl.addWidget(self.cmp_view, 1)
-        lab = QLabel("滚轮缩放、拖动平移；Alt+点击取原图颜色")
-        lab.setToolTip("单独显示一张参考图（比如立绘），在画布上描模型照片时随时对照。滚轮缩放、拖动平移；吸管工具或按住 Alt 点这里取原图颜色。")
-        lab.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        lab = WrapLabel(T("滚轮缩放、拖动平移；Alt+点击取原图颜色"), 330)
+        lab.setToolTip(T("单独显示一张参考图（比如立绘），在画布上描模型照片时随时对照。滚轮缩放、拖动平移；吸管工具或按住 Alt 点这里取原图颜色。"))
         cl.addWidget(lab)
         d4.setWidget(cw)
         self.addDockWidget(Qt.RightDockWidgetArea, d4)
@@ -1216,13 +1292,13 @@ class MainWindow(QMainWindow):
         f = QFormLayout(w)
         self.p_name = QLineEdit()
         self.p_name.editingFinished.connect(self.name_entered)
-        f.addRow("名称", self.p_name)
+        f.addRow(T("名称"), self.p_name)
         geo = QGridLayout()
         geo.setHorizontalSpacing(4)
         self.p_geo = []
-        for i, lab in enumerate(("X", "Y", "宽", "高")):
+        for i, lab in enumerate(("X", "Y", T("宽"), T("高"))):
             s = self._spin(-1000, 1000, 3, 0.05, None, None, self.geo_entered)
-            s.setToolTip(lab + "（毫米）")
+            s.setToolTip(lab + T("（毫米）"))
             s.setMinimumWidth(60)
             s.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
             geo.addWidget(QLabel(lab), i // 2, (i % 2) * 2)
@@ -1230,50 +1306,50 @@ class MainWindow(QMainWindow):
             self.p_geo.append(s)
         geo.setColumnStretch(1, 1)
         geo.setColumnStretch(3, 1)
-        f.addRow("位置尺寸 mm", geo)
-        gb = QGroupBox("填色")
+        f.addRow(T("位置尺寸 mm"), geo)
+        gb = QGroupBox(T("填色"))
         gf = QFormLayout(gb)
         self.p_fill_type = QComboBox()
-        self.p_fill_type.addItems(["无", "纯色", "线性渐变", "径向渐变"])
+        self.p_fill_type.addItems([T("无"), T("纯色"), T("线性渐变"), T("径向渐变")])
         self.p_fill_type.currentIndexChanged.connect(self.fill_type_changed)
-        gf.addRow("类型", self.p_fill_type)
+        gf.addRow(T("类型"), self.p_fill_type)
         row, self.p_fill_btn, self.p_fill_hex = self._color_row("fill")
-        gf.addRow("颜色", row)
+        gf.addRow(T("颜色"), row)
         self.p_stops = QTableWidget(0, 2)
-        self.p_stops.setHorizontalHeaderLabels(["位置 %", "颜色"])
+        self.p_stops.setHorizontalHeaderLabels([T("位置 %"), T("颜色")])
         self.p_stops.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.p_stops.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.p_stops.setSelectionMode(QAbstractItemView.SingleSelection)
         self.p_stops.setMinimumHeight(110)
         self.p_stops.cellChanged.connect(self.stop_edited)
         self.p_stops.cellDoubleClicked.connect(self.stop_dialog)
-        gf.addRow("色标", self.p_stops)
+        gf.addRow(T("色标"), self.p_stops)
         srow = QHBoxLayout()
-        for text, fn in (("加色标", self.add_stop), ("删色标", self.del_stop), ("反向", self.reverse_grad)):
+        for text, fn in ((T("加色标"), self.add_stop), (T("删色标"), self.del_stop), (T("反向"), self.reverse_grad)):
             b = QPushButton(text)
             b.clicked.connect(fn)
             srow.addWidget(b)
         gf.addRow(srow)
         self.p_angle = self._spin(-180, 180, 1, 5, " °", None, self.angle_entered)
-        gf.addRow("线性角度", self.p_angle)
+        gf.addRow(T("线性角度"), self.p_angle)
         f.addRow(gb)
-        sb = QGroupBox("描边")
+        sb = QGroupBox(T("描边"))
         sf = QFormLayout(sb)
-        self.p_stroke_on = QCheckBox("有描边")
+        self.p_stroke_on = QCheckBox(T("有描边"))
         self.p_stroke_on.toggled.connect(self.stroke_toggled)
         sf.addRow(self.p_stroke_on)
         row, self.p_stroke_btn, self.p_stroke_hex = self._color_row("stroke")
-        sf.addRow("颜色", row)
+        sf.addRow(T("颜色"), row)
         self.p_stroke_w = self._spin(0.001, 10, 3, 0.01, " mm", self.stroke_width_live, self.live_end)
-        sf.addRow("粗细", self.p_stroke_w)
+        sf.addRow(T("粗细"), self.p_stroke_w)
         self.p_cap = QComboBox()
-        self.p_cap.addItems(["平头", "圆头", "方头"])
+        self.p_cap.addItems([T("平头"), T("圆头"), T("方头")])
         self.p_cap.currentIndexChanged.connect(self.stroke_style_changed)
-        sf.addRow("端点", self.p_cap)
+        sf.addRow(T("端点"), self.p_cap)
         self.p_join = QComboBox()
-        self.p_join.addItems(["尖角", "圆角", "斜角"])
+        self.p_join.addItems([T("尖角"), T("圆角"), T("斜角")])
         self.p_join.currentIndexChanged.connect(self.stroke_style_changed)
-        sf.addRow("拐角", self.p_join)
+        sf.addRow(T("拐角"), self.p_join)
         f.addRow(sb)
         orow = QHBoxLayout()
         self.p_opacity_sl = QSlider(Qt.Horizontal)
@@ -1283,7 +1359,7 @@ class MainWindow(QMainWindow):
         self.p_opacity_sl.sliderReleased.connect(self.live_end)
         orow.addWidget(self.p_opacity_sl, 1)
         orow.addWidget(self.p_opacity)
-        f.addRow("不透明度", orow)
+        f.addRow(T("不透明度"), orow)
         return w
 
     def _build_layer_page(self):
@@ -1291,15 +1367,15 @@ class MainWindow(QMainWindow):
         f = QFormLayout(w)
         self.l_name = QLineEdit()
         self.l_name.editingFinished.connect(self.layer_name_entered)
-        f.addRow("图层名", self.l_name)
+        f.addRow(T("图层名"), self.l_name)
         self.l_opacity = self._spin(0, 100, 0, 1, " %", self.layer_opacity_live, self.live_end)
-        f.addRow("图层不透明度", self.l_opacity)
+        f.addRow(T("图层不透明度"), self.l_opacity)
         self.l_clip = QComboBox()
         self.l_clip.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.l_clip.setMinimumContentsLength(12)
         self.l_clip.currentIndexChanged.connect(self.layer_clip_changed)
-        f.addRow("剪切到", self.l_clip)
-        lab = QLabel("剪切：本图层只显示在所选形状里面（比如虹膜只露出眼白范围）。")
+        f.addRow(T("剪切到"), self.l_clip)
+        lab = QLabel(T("剪切：本图层只显示在所选形状里面（比如虹膜只露出眼白范围）。"))
         lab.setWordWrap(True)
         f.addRow(lab)
         return w
@@ -1309,20 +1385,20 @@ class MainWindow(QMainWindow):
         f = QFormLayout(w)
         self.r_name = QLineEdit()
         self.r_name.editingFinished.connect(self.ref_name_entered)
-        f.addRow("名称", self.r_name)
+        f.addRow(T("名称"), self.r_name)
         self.r_opacity = QSlider(Qt.Horizontal)
         self.r_opacity.setRange(0, 100)
         self.r_opacity.valueChanged.connect(self.ref_opacity_live)
         self.r_opacity.sliderReleased.connect(self.live_end)
-        f.addRow("不透明度", self.r_opacity)
-        self.r_lock = QCheckBox("锁定（画布上不能再选中、拖动）")
+        f.addRow(T("不透明度"), self.r_opacity)
+        self.r_lock = QCheckBox(T("锁定（画布上不能再选中、拖动）"))
         self.r_lock.toggled.connect(self.ref_lock_toggled)
         f.addRow(self.r_lock)
         self.r_path = QLabel()
         self.r_path.setWordWrap(True)
         self.r_path.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        f.addRow("文件", self.r_path)
-        b = QPushButton("在对照窗里显示")
+        f.addRow(T("文件"), self.r_path)
+        b = QPushButton(T("在对照窗里显示"))
         b.clicked.connect(self.show_ref_in_compare)
         f.addRow(b)
         return w
@@ -1465,7 +1541,7 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------ refresh
     def update_title(self):
-        n = os.path.basename(self.path) if self.path else "未命名"
+        n = os.path.basename(self.path) if self.path else T("未命名")
         self.setWindowTitle("%s%s - %s" % (n, " *" if self.dirty else "", APP))
 
     def refresh_all(self):
@@ -1523,8 +1599,8 @@ class MainWindow(QMainWindow):
             clip = ""
             if L.get("clip") is not None:
                 _, cs = core.find_shape(self.doc, L["clip"])
-                clip = "（剪切到 %s）" % (cs["name"] if cs else "?")
-            top = QTreeWidgetItem([L["name"] + clip, "图层·%d" % len(L["shapes"]), "%d%%" % round(L.get("opacity", 100)), "", ""])
+                clip = T("（剪切到 %s）") % (cs["name"] if cs else "?")
+            top = QTreeWidgetItem([L["name"] + clip, T("图层·%d") % len(L["shapes"]), "%d%%" % round(L.get("opacity", 100)), "", ""])
             top.setData(0, Qt.UserRole, ("layer", li))
             top.setFlags(top.flags() | Qt.ItemIsUserCheckable | Qt.ItemIsEditable)
             top.setCheckState(3, Qt.Checked if L.get("visible", True) else Qt.Unchecked)
@@ -1533,7 +1609,7 @@ class MainWindow(QMainWindow):
                 top.setFont(0, bold)
             self.tree.addTopLevelItem(top)
             for s in reversed(L["shapes"]):
-                kind = "矢量椭圆" if s["type"] == "ellipse" else ("矢量路径" if all(p["closed"] for p in s["paths"]) else "矢量线")
+                kind = T("矢量椭圆") if s["type"] == "ellipse" else (T("矢量路径") if all(p["closed"] for p in s["paths"]) else T("矢量线"))
                 it = QTreeWidgetItem([s["name"], kind, "%d%%" % round(s.get("opacity", 100)), "", ""])
                 it.setData(0, Qt.UserRole, ("shape", s["id"]))
                 it.setFlags(it.flags() | Qt.ItemIsUserCheckable | Qt.ItemIsEditable)
@@ -1565,9 +1641,9 @@ class MainWindow(QMainWindow):
         self.cmp_combo.blockSignals(True)
         cur = self.cmp_combo.currentIndex()
         self.cmp_combo.clear()
-        self.cmp_combo.addItem("（不显示）")
+        self.cmp_combo.addItem(T("（不显示）"))
         for i, r in enumerate(self.doc["references"]):
-            it = QListWidgetItem(r["name"] + ("  [锁定]" if r.get("locked") else ""))
+            it = QListWidgetItem(r["name"] + (T("  [锁定]") if r.get("locked") else ""))
             it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
             it.setCheckState(Qt.Checked if r.get("visible", True) else Qt.Unchecked)
             self.ref_list.addItem(it)
@@ -1592,21 +1668,21 @@ class MainWindow(QMainWindow):
         """Update only the description line of the properties panel (after live edits)."""
         shapes = self.targets() if self.sel else []
         if len(shapes) == 1 and self.stack.currentIndex() == 0:
-            self.p_info.setText("%s。%s" % (core.shape_info(shapes[0]), "矢量对象：导出 PDF / SVG / AI 时保持矢量。"))
+            self.p_info.setText(T("%s。%s") % (core.shape_info(shapes[0]), T("矢量对象：导出 PDF / SVG / AI 时保持矢量。")))
         elif self.stack.currentIndex() == 1:
             L = self.doc["layers"][self.cur_layer]
-            self.p_info.setText("%d 个形状，不透明度 %d%%。新画的形状会放进这个图层。" % (len(L["shapes"]), round(L.get("opacity", 100))))
+            self.p_info.setText(T("%d 个形状，不透明度 %d%%。新画的形状会放进这个图层。") % (len(L["shapes"]), round(L.get("opacity", 100))))
 
     def refresh_props(self):
         self._building = True
-        info_vec = "矢量对象：导出 PDF / SVG / AI 时保持矢量。"
+        info_vec = T("矢量对象：导出 PDF / SVG / AI 时保持矢量。")
         if self.ref_ok(self.sel_ref):
             r = self.doc["references"][self.sel_ref]
             self.stack.setCurrentIndex(2)
-            self.p_title.setText("参考图：%s" % r["name"])
+            self.p_title.setText(T("参考图：%s") % r["name"])
             img = self.ref_image(r["path"])
-            self.p_info.setText(("位图 %d×%d 像素，只用于对照描摹，不会被导出。" % (img.width(), img.height()))
-                                if not img.isNull() else "参考图文件找不到了。")
+            self.p_info.setText((T("位图 %d×%d 像素，只用于对照描摹，不会被导出。") % (img.width(), img.height()))
+                                if not img.isNull() else T("参考图文件找不到了。"))
             self.r_name.setText(r["name"])
             self.r_name.setModified(False)
             self.r_opacity.setValue(int(round(r.get("opacity", 1.0) * 100)))
@@ -1620,10 +1696,10 @@ class MainWindow(QMainWindow):
             s = shapes[0]
             if len(shapes) == 1:
                 self.p_title.setText(s["name"])
-                self.p_info.setText("%s。%s" % (core.shape_info(s), info_vec))
+                self.p_info.setText(T("%s。%s") % (core.shape_info(s), info_vec))
             else:
-                self.p_title.setText("选中 %d 个形状" % len(shapes))
-                self.p_info.setText("只有你改动的那一项会作用到全部选中的形状。" + info_vec)
+                self.p_title.setText(T("选中 %d 个形状") % len(shapes))
+                self.p_info.setText(T("只有你改动的那一项会作用到全部选中的形状。") + info_vec)
             self.p_name.setEnabled(len(shapes) == 1)
             self.p_name.setText(s["name"] if len(shapes) == 1 else "")
             self.p_name.setModified(False)
@@ -1636,8 +1712,8 @@ class MainWindow(QMainWindow):
         else:
             self.stack.setCurrentIndex(0)
             L = self.doc["layers"][self.cur_layer]
-            self.p_title.setText("新形状的默认外观（当前图层：%s）" % L["name"])
-            self.p_info.setText("没选中形状时，这里改的是之后用钢笔、椭圆画出来的颜色和描边。默认无填色 + 细黑描边，方便描摹；画完用油漆桶（K）上色。")
+            self.p_title.setText(T("新形状的默认外观（当前图层：%s）") % L["name"])
+            self.p_info.setText(T("没选中形状时，这里改的是之后用钢笔、椭圆画出来的颜色和描边。默认无填色 + 细黑描边，方便描摹；画完用油漆桶（K）上色。"))
             self.p_name.setEnabled(False)
             self.p_name.setText("")
             for sp in self.p_geo:                 # nothing selected: no stale numbers from an earlier shape
@@ -1689,7 +1765,7 @@ class MainWindow(QMainWindow):
     def update_status(self, pt=None):
         z = self.view.scale_px()
         dpi = self.logicalDpiX() or 96
-        txt = "缩放 %.0f%%" % (z / (dpi / 25.4) * 100)
+        txt = T("缩放 %.0f%%") % (z / (dpi / 25.4) * 100)
         if pt is not None:
             txt = "X %.3f mm  Y %.3f mm   " % (pt.x(), pt.y()) + txt
         self.st_pos.setText(txt)
@@ -2217,7 +2293,7 @@ class MainWindow(QMainWindow):
                             self.set_sel([])
                             self.set_edit(None)
                     self.change(do)
-                    self.st_tip.setText("删除了一个锚点")
+                    self.st_tip.setText(T("删除了一个锚点"))
                     return None
                 if g[0] == "add":
                     _, pi, i, t = g
@@ -2236,7 +2312,7 @@ class MainWindow(QMainWindow):
                         b[2], b[3] = r2
                         nodes.insert(i + 1, [m[0], m[1], q2[0], q2[1], r1[0], r1[1]])
                     self.change(do)
-                    self.st_tip.setText("加了一个锚点")
+                    self.st_tip.setText(T("加了一个锚点"))
                     return None
                 if g[0] == "continue":
                     _, pi, ni = g
@@ -2248,11 +2324,11 @@ class MainWindow(QMainWindow):
                     self.pen_id, self.pen_path = s["id"], pi
                     self.set_sel([s["id"]])
                     self.set_edit(s["id"])
-                    self.st_tip.setText("接着画这条开放路径")
+                    self.st_tip.setText(T("接着画这条开放路径"))
                     return ("pen_resume", pt, None)
             li = self.cur_layer
             if not self.layer_editable(li):
-                QMessageBox.information(self, APP, "当前图层隐藏或锁定了，换一个图层再画。")
+                QMessageBox.information(self, APP, T("当前图层隐藏或锁定了，换一个图层再画。"))
                 return None
             self.live_end()
             self.begin()
@@ -2357,7 +2433,7 @@ class MainWindow(QMainWindow):
     # ---- ellipse
     def press_ellipse(self, pt, mods):
         if not self.layer_editable(self.cur_layer):
-            QMessageBox.information(self, APP, "当前图层隐藏或锁定了，换一个图层再画。")
+            QMessageBox.information(self, APP, T("当前图层隐藏或锁定了，换一个图层再画。"))
             return None
         self.preview_rect = QRectF(pt, pt)
         return ("ellipse", pt)
@@ -2460,22 +2536,22 @@ class MainWindow(QMainWindow):
                 q = inv.map(pt)
                 col = image_color(img, q.x(), q.y(), self.sample_r)
                 if col is not None:
-                    return col, "参考图“%s”原色" % r["name"]
+                    return col, T("参考图“%s”原色") % r["name"]
         self.view.no_overlay = True
         k = self.sample_r
         img = self.view.viewport().grab(QRect(vpos.x() - k, vpos.y() - k, 2 * k + 1, 2 * k + 1)).toImage()
         self.view.no_overlay = False
         if img.isNull():
-            return None, "画面"
-        return image_color(img, k, k, k), "屏幕上看到的颜色"
+            return None, T("画面")
+        return image_color(img, k, k, k), T("屏幕上看到的颜色")
 
     def pick_at(self, pt, vpos):
         col, src = self.sample(pt, vpos)
         if col is None:
             return
         self.load_swatch(col.name())
-        self.st_tip.setText("吸到 %s（%s），已放进%s色块；用油漆桶（K）点形状填上" % (
-            col.name(), src, "填色" if self.active_swatch == "fill" else "描边"))
+        self.st_tip.setText(T("吸到 %s（%s），已放进%s色块；用油漆桶（K）点形状填上") % (
+            col.name(), src, T("填色") if self.active_swatch == "fill" else T("描边")))
 
     def load_swatch(self, col):
         """Eyedropper result: only the current fill / stroke swatch changes, never a shape (fill with the bucket)."""
@@ -2545,7 +2621,7 @@ class MainWindow(QMainWindow):
 
     def choose_color(self, which, swatch_only=False):
         cur = self.current_swatch_color() if which == self.active_swatch else None
-        c = QColorDialog.getColor(cur or QColor("#ffffff"), self, "选择颜色")
+        c = QColorDialog.getColor(cur or QColor("#ffffff"), self, T("选择颜色"))
         if c.isValid():
             if swatch_only:
                 self.active_swatch = which
@@ -2589,7 +2665,7 @@ class MainWindow(QMainWindow):
         self.swatches.update()
         if not self.targets():
             self.refresh_props()
-        self.st_tip.setText("色块已改；用油漆桶（K）点形状上色，或直接画新形状")
+        self.st_tip.setText(T("色块已改；用油漆桶（K）点形状上色，或直接画新形状"))
 
     def apply_style_to_selection(self, only=None):
         shapes = self.targets()
@@ -2668,7 +2744,7 @@ class MainWindow(QMainWindow):
         if len(shapes) != 1 or col != 1:
             return
         st = shapes[0]["fill"]["stops"]
-        c = QColorDialog.getColor(QColor(st[row][1]), self, "色标颜色")
+        c = QColorDialog.getColor(QColor(st[row][1]), self, T("色标颜色"))
         if c.isValid():
             def do():
                 st[row][1] = c.name()
@@ -2859,13 +2935,13 @@ class MainWindow(QMainWindow):
         self._building = True
         L = self.doc["layers"][self.cur_layer]
         self.stack.setCurrentIndex(1)
-        self.p_title.setText("图层：%s" % L["name"])
-        self.p_info.setText("%d 个形状，不透明度 %d%%。新画的形状会放进这个图层。" % (len(L["shapes"]), round(L.get("opacity", 100))))
+        self.p_title.setText(T("图层：%s") % L["name"])
+        self.p_info.setText(T("%d 个形状，不透明度 %d%%。新画的形状会放进这个图层。") % (len(L["shapes"]), round(L.get("opacity", 100))))
         self.l_name.setText(L["name"])
         self.l_name.setModified(False)
         self.l_opacity.setValue(int(round(L.get("opacity", 100))))
         self.l_clip.clear()
-        self.l_clip.addItem("（不剪切）", None)
+        self.l_clip.addItem(T("（不剪切）"), None)
         for li, L2, s in core.iter_shapes(self.doc):
             if li != self.cur_layer:
                 self.l_clip.addItem("%s / %s" % (L2["name"], s["name"]), s["id"])
@@ -2881,7 +2957,7 @@ class MainWindow(QMainWindow):
         lock = item.checkState(4) == Qt.Checked
         if kind == "layer":
             L = self.doc["layers"][v]
-            name = item.text(0).split("（剪切到")[0].strip() or L["name"]      # the clip note is display only
+            name = item.text(0).split(T("（剪切到 %s）").split("%s")[0])[0].strip() or L["name"]      # the clip note is display only
             if vis != L.get("visible", True) or lock != bool(L.get("locked")) or name != L["name"]:
                 QTimer.singleShot(0, lambda: self.change(lambda: L.update(visible=vis, locked=lock, name=name)))
         else:
@@ -2902,13 +2978,13 @@ class MainWindow(QMainWindow):
             self.selection_changed()
         m = QMenu(self)
         if kind == "shape":
-            sub = m.addMenu("移到图层")
+            sub = m.addMenu(T("移到图层"))
             self.fill_move_menu(sub)
-            m.addAction("复制", self.copy)
-            m.addAction("删除", self.delete)
+            m.addAction(T("复制"), self.copy)
+            m.addAction(T("删除"), self.delete)
         else:
-            m.addAction("新建图层", self.add_layer)
-            m.addAction("删除图层", self.delete_tree_item)
+            m.addAction(T("新建图层"), self.add_layer)
+            m.addAction(T("删除图层"), self.delete_tree_item)
         m.exec(self.tree.viewport().mapToGlobal(pos))
 
     def fill_move_menu(self, menu):
@@ -2934,7 +3010,7 @@ class MainWindow(QMainWindow):
     def add_layer(self):
         def do():
             n = len(self.doc["layers"]) + 1
-            self.doc["layers"].insert(self.cur_layer + 1, core.new_layer("图层 %d" % n))
+            self.doc["layers"].insert(self.cur_layer + 1, core.new_layer(T("图层 %d") % n))
             self.cur_layer += 1
         self.set_sel([])
         self.change(do)
@@ -2944,10 +3020,10 @@ class MainWindow(QMainWindow):
             self.delete()
             return
         if len(self.doc["layers"]) <= 1:
-            QMessageBox.information(self, APP, "至少要保留一个图层。")
+            QMessageBox.information(self, APP, T("至少要保留一个图层。"))
             return
         L = self.doc["layers"][self.cur_layer]
-        if L["shapes"] and QMessageBox.question(self, APP, "删除图层“%s”和里面的 %d 个形状？" % (L["name"], len(L["shapes"]))) != QMessageBox.Yes:
+        if L["shapes"] and QMessageBox.question(self, APP, T("删除图层“%s”和里面的 %d 个形状？") % (L["name"], len(L["shapes"]))) != QMessageBox.Yes:
             return
 
         def do():
@@ -3054,7 +3130,7 @@ class MainWindow(QMainWindow):
         if not self.clipboard:
             return
         if not self.layer_editable(self.cur_layer):
-            QMessageBox.information(self, APP, "当前图层隐藏或锁定了，换一个图层再粘贴。")
+            QMessageBox.information(self, APP, T("当前图层隐藏或锁定了，换一个图层再粘贴。"))
             return
         new_ids = []
 
@@ -3153,11 +3229,11 @@ class MainWindow(QMainWindow):
             return
         added = [r for r in (self.add_reference(p) for p in refs) if r]
         if added:
-            self.st_tip.setText("拖入了 %d 张参考图" % len(added))
+            self.st_tip.setText(T("拖入了 %d 张参考图") % len(added))
 
     def import_reference(self):
-        paths, _ = QFileDialog.getOpenFileNames(self, "导入参考图（可多选：立绘、模型照片…）", self.prefs.get("ref_dir", self.prefs.last_dir()),
-                                                "图片 (*.png *.jpg *.jpeg *.bmp *.webp *.tif *.tiff *.svg)")
+        paths, _ = QFileDialog.getOpenFileNames(self, T("导入参考图（可多选：立绘、模型照片…）"), self.prefs.get("ref_dir", self.prefs.last_dir()),
+                                                T("图片 (*.png *.jpg *.jpeg *.bmp *.webp *.tif *.tiff *.svg)"))
         if paths:
             self.prefs.set("ref_dir", os.path.dirname(paths[0]))
         for p in paths:
@@ -3167,7 +3243,7 @@ class MainWindow(QMainWindow):
         img = self.ref_image(p)
         if img.isNull():
             self._img_cache.pop(p, None)
-            QMessageBox.warning(self, APP, "读不了这张图：" + p)
+            QMessageBox.warning(self, APP, T("读不了这张图：") + p)
             return None
         d = self.doc
         s = min(d["width"] / img.width(), d["height"] / img.height())
@@ -3200,7 +3276,7 @@ class MainWindow(QMainWindow):
         pm = self._ref_items[i].pixmap()
         w, h = pm.width(), pm.height()
         if w <= 0 or h <= 0:
-            QMessageBox.information(self, APP, "参考图文件找不到，无法适配。")
+            QMessageBox.information(self, APP, T("参考图文件找不到，无法适配。"))
             return
         d = self.doc
         s = min(d["width"] / w, d["height"] / h)
@@ -3267,7 +3343,7 @@ class MainWindow(QMainWindow):
         self.live_end()
         if not self.dirty:
             return True
-        r = QMessageBox.question(self, APP, "当前文件有改动，要先保存吗？",
+        r = QMessageBox.question(self, APP, T("当前文件有改动，要先保存吗？"),
                                  QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel)
         if r == QMessageBox.Save:
             return self.save_doc()
@@ -3306,25 +3382,25 @@ class MainWindow(QMainWindow):
         self.refresh_all()
         QTimer.singleShot(0, self.fit_view)
         if missing:
-            QMessageBox.warning(self, APP, "这些参考图找不到了（被移动或删除）：\n" + "\n".join(missing))
+            QMessageBox.warning(self, APP, T("这些参考图找不到了（被移动或删除）：\n") + "\n".join(missing))
 
     def open_doc(self):
         if not self.maybe_save():
             return
-        p, _ = QFileDialog.getOpenFileName(self, "打开", self.prefs.last_dir(), "眼贴设计 SVG (*.svg);;旧版设计文件 (*.json);;所有文件 (*.*)")
+        p, _ = QFileDialog.getOpenFileName(self, T("打开"), self.prefs.last_dir(), T("眼贴设计 SVG (*.svg);;旧版设计文件 (*.json);;所有文件 (*.*)"))
         if p:
             self.prefs.remember_dir(p)
             self.open_path(p)
 
     def open_path(self, p):
         if p.lower().endswith(".svg") and not core.has_metadata(p):
-            if QMessageBox.question(self, APP, "这个 SVG 不是眼贴设计器保存的，没有可编辑数据。\n要把它作为参考图导入到当前文件吗？") == QMessageBox.Yes:
+            if QMessageBox.question(self, APP, T("这个 SVG 不是眼贴设计器保存的，没有可编辑数据。\n要把它作为参考图导入到当前文件吗？")) == QMessageBox.Yes:
                 self.add_reference(p)
             return False
         try:
             d = core.load(p)
         except Exception as e:
-            QMessageBox.warning(self, APP, "打开失败：%s" % e)
+            QMessageBox.warning(self, APP, T("打开失败：%s") % e)
             return False
         self.doc = d
         self.reset_after_open(p if p.lower().endswith(".svg") else None)
@@ -3337,10 +3413,10 @@ class MainWindow(QMainWindow):
         self.live_end()
         p = self.path
         if ask or not p:
-            start = p or os.path.join(self.prefs.last_dir(), "眼贴.svg")
-            filters = ["眼贴设计 SVG：普通矢量图，能直接看图，也能用本软件再打开编辑 (*.svg)",
-                       "PNG 图片（只导出图片，不能再编辑）(*.png)", "PDF（矢量，真实尺寸）(*.pdf)"]
-            p, chosen = QFileDialog.getSaveFileName(self, "保存", start, ";;".join(filters))
+            start = p or os.path.join(self.prefs.last_dir(), T("眼贴.svg"))
+            filters = [T("眼贴设计 SVG：普通矢量图，能直接看图，也能用本软件再打开编辑 (*.svg)"),
+                       T("PNG 图片（只导出图片，不能再编辑）(*.png)"), T("PDF（矢量，真实尺寸）(*.pdf)")]
+            p, chosen = QFileDialog.getSaveFileName(self, T("保存"), start, ";;".join(filters))
             if not p:
                 return False
             self.prefs.remember_dir(p)
@@ -3351,27 +3427,27 @@ class MainWindow(QMainWindow):
                 if ext != "." + kind:
                     p += "." + kind
                 self.do_export(kind, p, dict({"dpi": 1200, "bleed": 0.0, "mirror": False, "under": False}, **self.export_opts))
-                self.st_tip.setText("已导出图片：%s。要能再编辑，请另存为 SVG。" % p)
-                QMessageBox.information(self, APP, "已导出为 %s：\n%s\n\n这种文件不能再编辑；要保留可编辑的设计，请再“另存为 SVG”。" % (kind.upper(), p))
+                self.st_tip.setText(T("已导出图片：%s。要能再编辑，请另存为 SVG。") % p)
+                QMessageBox.information(self, APP, T("已导出为 %s：\n%s\n\n这种文件不能再编辑；要保留可编辑的设计，请再“另存为 SVG”。") % (kind.upper(), p))
                 return True
             if not p.lower().endswith(".svg"):
                 p += ".svg"
         try:
             core.save(self.doc, p)
         except Exception as e:
-            QMessageBox.warning(self, APP, "保存失败：%s" % e)
+            QMessageBox.warning(self, APP, T("保存失败：%s") % e)
             return False
         self.path = p
         self.dirty = False
         self.autosave.clear()
         self.prefs.add_recent(p)
         self.update_title()
-        self.st_tip.setText("已保存：%s（SVG 矢量图，Illustrator、浏览器都能打开）" % p)
+        self.st_tip.setText(T("已保存：%s（SVG 矢量图，Illustrator、浏览器都能打开）") % p)
         return True
 
     def doc_settings(self):
         dlg = QDialog(self)
-        dlg.setWindowTitle("文档设置")
+        dlg.setWindowTitle(T("文档设置"))
         f = QFormLayout(dlg)
         w = QDoubleSpinBox()
         w.setRange(1, 500)
@@ -3383,10 +3459,10 @@ class MainWindow(QMainWindow):
         h.setDecimals(3)
         h.setSuffix(" mm")
         h.setValue(self.doc["height"])
-        sc = QCheckBox("图形和参考图按宽度比例一起缩放")
+        sc = QCheckBox(T("图形和参考图按宽度比例一起缩放"))
         sc.setChecked(True)
-        f.addRow("画板宽度", w)
-        f.addRow("画板高度", h)
+        f.addRow(T("画板宽度"), w)
+        f.addRow(T("画板高度"), h)
         f.addRow(sc)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.accepted.connect(dlg.accept)
@@ -3416,20 +3492,20 @@ class MainWindow(QMainWindow):
         o = dlg.values()
         self.export_opts = o
         self.prefs.set_json("export_opts", o)
-        base = os.path.splitext(self.path)[0] if self.path else os.path.join(self.prefs.last_dir(), "眼贴")
-        filt = {"png": "PNG 图片 (*.png)", "pdf": "PDF (*.pdf)", "svg": "SVG (*.svg)", "ai": "Illustrator (*.ai)",
-                "jsx": "Illustrator 脚本 (*.jsx)"}[kind]
-        suffix = "_导出" if kind == "svg" else ""
-        p, _ = QFileDialog.getSaveFileName(self, "导出", base + suffix + "." + kind, filt)
+        base = os.path.splitext(self.path)[0] if self.path else os.path.join(self.prefs.last_dir(), T("眼贴"))
+        filt = {"png": T("PNG 图片 (*.png)"), "pdf": "PDF (*.pdf)", "svg": "SVG (*.svg)", "ai": "Illustrator (*.ai)",
+                "jsx": T("Illustrator 脚本 (*.jsx)")}[kind]
+        suffix = T("_导出") if kind == "svg" else ""
+        p, _ = QFileDialog.getSaveFileName(self, T("导出"), base + suffix + "." + kind, filt)
         if not p:
             return
         self.prefs.remember_dir(p)
         try:
             done = self.do_export(kind, p, o)
         except Exception as e:
-            QMessageBox.warning(self, APP, "导出失败：%s" % e)
+            QMessageBox.warning(self, APP, T("导出失败：%s") % e)
             return
-        self.st_tip.setText("已导出：" + "；".join(done))
+        self.st_tip.setText(T("已导出：") + T("；").join(done))
 
     def do_export(self, kind, p, o):
         stem = os.path.splitext(p)[0]
@@ -3437,13 +3513,13 @@ class MainWindow(QMainWindow):
         if kind == "png":
             core.export_png(self.doc, p, dpi=o["dpi"], mirror=o["mirror"], bleed=o["bleed"])
             if o["under"]:
-                core.export_png(self.doc, stem + "_白底.png", dpi=o["dpi"], mirror=o["mirror"], underlay=True, bleed=o["bleed"])
-                done.append(stem + "_白底.png")
+                core.export_png(self.doc, stem + T("_白底.png"), dpi=o["dpi"], mirror=o["mirror"], underlay=True, bleed=o["bleed"])
+                done.append(stem + T("_白底.png"))
         elif kind == "pdf":
             core.export_pdf(self.doc, p, mirror=o["mirror"], bleed=o["bleed"])
             if o["under"]:
-                core.export_pdf(self.doc, stem + "_白底.pdf", mirror=o["mirror"], underlay=True, bleed=o["bleed"])
-                done.append(stem + "_白底.pdf")
+                core.export_pdf(self.doc, stem + T("_白底.pdf"), mirror=o["mirror"], underlay=True, bleed=o["bleed"])
+                done.append(stem + T("_白底.pdf"))
         elif kind == "svg":
             core.export_svg(self.doc, p, mirror=o["mirror"])
         elif kind == "jsx":
@@ -3480,15 +3556,36 @@ class MainWindow(QMainWindow):
         self.art_opacity = 0.5 if self.act_half.isChecked() else 1.0
         self.redraw()
 
+    def switch_language(self, code):
+        """Remember the choice; module-level texts are built at start-up, so the window reopens in a new process."""
+        self.lang_actions[code].setChecked(True)
+        if code == i18n.lang():
+            return
+        self.prefs.set("lang", code)
+        key = "界面语言已切换，需要重新打开窗口才生效。现在重新打开吗？\n（当前文件会先提示保存）"
+        msg = "\n\n".join(i18n.T_in(c, key) for c in dict.fromkeys((code, i18n.lang())))   # new language first
+        if QMessageBox.question(self, APP, msg, QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) != QMessageBox.Yes:
+            return
+        if not self.maybe_save():
+            return
+        self.dirty = False
+        from PySide6.QtCore import QProcess
+        args = sys.argv[1:] if getattr(sys, "frozen", False) else sys.argv[:]
+        args = [a for a in args if not os.path.exists(a) or a.endswith(".py")]
+        if self.path and os.path.exists(self.path):
+            args.append(self.path)
+        if QProcess.startDetached(sys.executable, args):
+            self.close()
+
     def show_help(self):
-        lines = ["%s（%s）：%s" % (n, k, t) for _, n, k, t in TOOLS]
-        lines += ["", "X 交换填色描边；D 默认颜色；/ 当前色块设为无",
-                  "Ctrl+Z 撤销（钢笔画到一半时撤上一个点），Ctrl+Y 重做；Ctrl+C/V 复制粘贴，Ctrl+Shift+V 原位粘贴；Delete 删除",
-                  "方向键微移 0.01 mm，Shift+方向键 0.1 mm；Ctrl+] / Ctrl+[ 前移/后移一层；Esc 取消选择",
-                  "Ctrl+0 适合窗口；Ctrl+1 实际大小；滚轮缩放，Shift+滚轮左右滚动；空格或中键拖动画面",
-                  "视图 → 轮廓模式（Ctrl+Shift+Y）/ 图稿半透明：描摹时不挡参考图",
-                  "Ctrl+S 保存为 SVG（普通矢量图，可再编辑）；另存为可直接选 PNG / PDF；文件 → 导出 还有 SVG / AI"]
-        QMessageBox.information(self, "工具和快捷键", "\n".join(lines))
+        lines = [T("%s（%s）：%s") % (n, k, t) for _, n, k, t in TOOLS]
+        lines += ["", T("X 交换填色描边；D 默认颜色；/ 当前色块设为无"),
+                  T("Ctrl+Z 撤销（钢笔画到一半时撤上一个点），Ctrl+Y 重做；Ctrl+C/V 复制粘贴，Ctrl+Shift+V 原位粘贴；Delete 删除"),
+                  T("方向键微移 0.01 mm，Shift+方向键 0.1 mm；Ctrl+] / Ctrl+[ 前移/后移一层；Esc 取消选择"),
+                  T("Ctrl+0 适合窗口；Ctrl+1 实际大小；滚轮缩放，Shift+滚轮左右滚动；空格或中键拖动画面"),
+                  T("视图 → 轮廓模式（Ctrl+Shift+Y）/ 图稿半透明：描摹时不挡参考图"),
+                  T("Ctrl+S 保存为 SVG（普通矢量图，可再编辑）；另存为可直接选 PNG / PDF；文件 → 导出 还有 SVG / AI")]
+        QMessageBox.information(self, T("工具和快捷键"), "\n".join(lines))
 
 
 class AppStyle(QProxyStyle):
@@ -3510,7 +3607,8 @@ def setup_app(app):
     except Exception:
         pass
     app._translators = []
-    for name in ("qtbase_zh_CN", "qt_zh_CN"):          # Chinese buttons in Qt's own dialogs (Yes/No/Save/Cancel...)
+    names = {"zh": ("qtbase_zh_CN", "qt_zh_CN"), "ja": ("qtbase_ja", "qt_ja")}.get(i18n.lang(), ())
+    for name in names:          # Qt's own dialog buttons (Yes/No/Save/Cancel...) in the interface language
         for d in tr_dirs:
             t = QTranslator(app)
             if t.load(name, d):

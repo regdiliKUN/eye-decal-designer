@@ -5,7 +5,7 @@
 A Windows desktop tool for drawing waterslide eye decals for figures: put character art and figure photos under the artboard as reference images, trace the eyes with an Illustrator-style pen,
 colour them with fills, gradients and strokes, then export at real size (mm) to PNG / PDF / SVG / Illustrator .ai for printing decals.
 
-> **Note:** the program's interface is currently in **Chinese**; tools and shortcuts follow Illustrator conventions, so they should feel familiar.
+> **Interface language:** Simplified Chinese / English / Japanese (since v2.5). It follows the system language by default; switch it under **View → Language** (remembered). Tool names follow the English Illustrator (Pen Tool, Direct Selection Tool…).
 
 ![screenshot](docs/screenshot.png)
 
@@ -19,6 +19,7 @@ colour them with fills, gradients and strokes, then export at real size (mm) to 
 - **Drag-and-drop import**: drag an image into the window and it becomes a reference image; Ctrl+click to deselect, hold Ctrl for a temporary selection tool, just like Illustrator
 - **Paint bucket, linear/radial gradients, strokes** (weight, caps, joins), shape/layer opacity, layer clipping
 - **Crash-safe**: auto-saves every minute and offers recovery on the next start after an abnormal exit; remembers window layout, folders and export options, with "Recent files"
+- **Three interface languages**: Simplified Chinese / English / Japanese, following the system language; switch under View → Language
 - **Save as SVG**: ordinary vector files that Illustrator and browsers open directly, and that this program can open and keep editing
 - **Export**: PNG (DPI, bleed, mirror, white underlayer), PDF (vector, real size), clean SVG, Illustrator script .jsx;
   with Illustrator installed it can generate .ai directly (layers, gradient positions, clipping and hidden items are kept; tested in Illustrator 2026)

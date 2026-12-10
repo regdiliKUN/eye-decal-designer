@@ -6,6 +6,7 @@ import tempfile
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import tempfile as _tf
 os.environ.setdefault("EYEDECAL_TESTHOOK", _tf.mkdtemp(prefix="eyedecal_prefs_"))   # keep real settings untouched
+os.environ.setdefault("EYEDECAL_LANG", "zh")      # assertions below match the Chinese interface
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from PySide6.QtCore import QEvent, QPointF, QRect, Qt
@@ -242,7 +243,7 @@ check(abs(shape(eid).get("opacity", 100) - 100) < 1e-6, "undo restores opacity")
 
 # tree shows the vector / opacity columns
 top = w.tree.topLevelItem(0)
-check(top is not None and top.childCount() > 0 and "矢量" in top.child(0).text(1) and top.child(0).text(2).endswith("%"),
+check(top is not None and top.childCount() > 0 and top.child(0).text(1) in (gui.T("矢量路径"), gui.T("矢量椭圆"), gui.T("矢量线")) and top.child(0).text(2).endswith("%"),
       "layers panel shows type (vector) and opacity")
 
 # ---------------------------------------------------------------- reference, white board, eyedropper, compare
@@ -564,7 +565,7 @@ z1 = w.view.scale_px()
 QTest.mouseClick(vp, Qt.RightButton, NOMOD, at(6, 3.5))
 check(w.view.scale_px() < z1, "zoom tool: right-click zooms out")
 w.fit_view()
-check(w.tool_actions["pen"].toolTip() == "钢笔工具（P）" and w.tool_actions["pen"].statusTip(),
+check(w.tool_actions["pen"].toolTip() == gui.T("%s工具（%s）") % (gui.T("钢笔"), "P") and w.tool_actions["pen"].statusTip(),
       "tool buttons show a short name; details go to the status bar")
 w.set_tool("select")
 

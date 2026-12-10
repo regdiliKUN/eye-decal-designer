@@ -18,6 +18,8 @@ import json
 import math
 import os
 import time
+
+from .i18n import T
 import re
 import sys
 from xml.sax.saxutils import escape
@@ -41,7 +43,7 @@ def resource(name):
 # ================================================================ model
 def new_doc(width=12.0, height=7.0):
     return {"format": FORMAT, "width": float(width), "height": float(height), "references": [],
-            "layers": [new_layer("图层 1")], "next_id": 1}
+            "layers": [new_layer(T("图层 1"))], "next_id": 1}
 
 
 def new_layer(name):
@@ -60,7 +62,7 @@ def new_id(doc):
 
 def new_shape(doc, kind, fill=None, stroke=None, name=None):
     sid = new_id(doc)
-    s = {"id": sid, "name": name or ("路径 %d" % sid if kind == "path" else "椭圆 %d" % sid), "type": kind,
+    s = {"id": sid, "name": name or (T("路径 %d") % sid if kind == "path" else T("椭圆 %d") % sid), "type": kind,
          "fill": copy.deepcopy(fill) if fill else solid("#ffffff"), "stroke": copy.deepcopy(stroke),
          "opacity": 100.0, "visible": True, "locked": False}
     if kind == "path":
@@ -102,18 +104,18 @@ def remove_shape(doc, sid):
 
 def shape_info(s):
     if s["type"] == "ellipse":
-        kind = "矢量椭圆"
+        kind = T("矢量椭圆")
     else:
         n = sum(len(p["nodes"]) for p in s["paths"])
         cl = all(p["closed"] for p in s["paths"]) if s["paths"] else False
-        sub = "，%d 段" % len(s["paths"]) if len(s["paths"]) > 1 else ""
-        kind = "矢量路径 · %d 个锚点 · %s%s" % (n, "闭合" if cl else "开放", sub)
+        sub = T("，%d 段") % len(s["paths"]) if len(s["paths"]) > 1 else ""
+        kind = T("矢量路径 · %d 个锚点 · %s%s") % (n, T("闭合") if cl else T("开放"), sub)
     f = s.get("fill") or {}
-    fill = {"none": "无填色", "solid": "纯色 %s" % f.get("color", ""), "linear": "线性渐变 %d 色标" % len(f.get("stops", [])),
-            "radial": "径向渐变 %d 色标" % len(f.get("stops", []))}.get(f.get("type"), "无填色")
+    fill = {"none": T("无填色"), "solid": T("纯色 %s") % f.get("color", ""), "linear": T("线性渐变 %d 色标") % len(f.get("stops", [])),
+            "radial": T("径向渐变 %d 色标") % len(f.get("stops", []))}.get(f.get("type"), T("无填色"))
     st = s.get("stroke")
-    stroke = "描边 %s %.3g mm" % (st["color"], st["width"]) if st and st.get("width", 0) > 0 else "无描边"
-    return "%s · %s · %s · 不透明度 %d%%" % (kind, fill, stroke, round(s.get("opacity", 100)))
+    stroke = T("描边 %s %.3g mm") % (st["color"], st["width"]) if st and st.get("width", 0) > 0 else T("无描边")
+    return T("%s · %s · %s · 不透明度 %d%%") % (kind, fill, stroke, round(s.get("opacity", 100)))
 
 
 # ================================================================ geometry
@@ -368,7 +370,7 @@ def export_png(doc, path, dpi=1200, mirror=False, underlay=False, bleed=0.0):
     img.setDotsPerMeterX(dpm)
     img.setDotsPerMeterY(dpm)
     if not img.save(path):
-        raise IOError("写不了文件：" + path)
+        raise IOError(T("写不了文件：") + path)
     return img.width(), img.height()
 
 
@@ -521,14 +523,14 @@ def load(path):
     if path.lower().endswith(".svg") or txt.lstrip().startswith("<"):
         m = re.search(r'<metadata id="eyedecal"><!\[CDATA\[(.*?)\]\]></metadata>', txt, re.S)
         if not m:
-            raise ValueError("这个 SVG 不是眼贴设计器保存的（没有可编辑数据）。")
+            raise ValueError(T("这个 SVG 不是眼贴设计器保存的（没有可编辑数据）。"))
         doc = json.loads(m.group(1).replace("]]]]><![CDATA[>", "]]>"))
     else:
         doc = json.loads(txt)
     if doc.get("format") == "eyedecal/1":
         doc = from_v1(doc)
     if doc.get("format") != FORMAT:
-        raise ValueError("不认识的文件格式")
+        raise ValueError(T("不认识的文件格式"))
     base = os.path.dirname(os.path.abspath(path))
     for r in doc.get("references", []):
         if not os.path.exists(r["path"]) and r.get("relpath"):
@@ -746,16 +748,16 @@ def export_ai(doc, ai_path, mirror=False):
                 app = win32com.client.Dispatch("Illustrator.Application")
                 r = app.DoJavaScript(code, None)
                 if r != "ok" or not os.path.exists(ai_path):
-                    raise RuntimeError("Illustrator 脚本没有完成：%s" % r)
+                    raise RuntimeError(T("Illustrator 脚本没有完成：%s") % r)
                 return r
             except Exception as e:
                 last = e
                 time.sleep(3)
         msg = str(last)
         if "Invalid class string" in msg or "-2147221005" in msg:
-            raise RuntimeError("这台电脑上没有可用的 Illustrator（没有注册 Illustrator.Application）。可以改用导出 SVG 或 PDF，"
-                               "再用 Illustrator 打开。")
-        raise RuntimeError("Illustrator 没有响应（%s）。请把 Illustrator 关掉，或在它里面关掉弹出的对话框后再导出一次。" % msg)
+            raise RuntimeError(T("这台电脑上没有可用的 Illustrator（没有注册 Illustrator.Application）。可以改用导出 SVG 或 PDF，"
+                               "再用 Illustrator 打开。"))
+        raise RuntimeError(T("Illustrator 没有响应（%s）。请把 Illustrator 关掉，或在它里面关掉弹出的对话框后再导出一次。") % msg)
     finally:
         try:
             os.remove(svg)

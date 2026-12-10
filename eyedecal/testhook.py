@@ -102,8 +102,8 @@ def widgets(win):
     add("swatch:fill", sw, QRect(5, 5, 15, 15))           # visible corner of the fill square
     add("swatch:stroke", sw, QRect(43, 43, 14, 14))       # visible corner of the stroke square
     for b in tb.findChildren(QAbstractButton):
-        if b.text() in ("⇄", "默", "无"):
-            add("swbtn:" + b.text(), b)
+        if b.property("swkey") in ("⇄", "默", "无"):        # keys stay the same in every interface language
+            add("swbtn:" + b.property("swkey"), b)
     mb = win.menuBar()
     keys = ["file", "edit", "object", "view", "help"]
     for i, a in enumerate(mb.actions()):
