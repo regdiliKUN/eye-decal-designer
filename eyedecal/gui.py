@@ -827,10 +827,75 @@ class HelpDialog(QDialog):
         self.resize(w + sc.verticalScrollBar().sizeHint().width() + 30, min(need, int(scr.height() * 0.85)))
 
 
+class ProfileBox(QWidget):
+    """CMYK ICC profile chooser: installed profiles (Japan Color first) + 其他… to pick a file. RGB entry optional."""
+
+    def __init__(self, parent, current, allow_rgb=False):
+        super().__init__(parent)
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        self.combo = QComboBox()
+        self.combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.combo.setMinimumContentsLength(24)
+        if allow_rgb:
+            self.combo.addItem(T("RGB（印厂自己转色）"), "")
+        for desc, path in prepress.cmyk_profiles():
+            self.combo.addItem("CMYK · " + desc, path)
+        if current and self.combo.findData(current) < 0 and os.path.exists(current):
+            try:
+                self.combo.addItem("CMYK · " + prepress.load_profile(current).description(), current)
+            except ValueError:
+                pass
+        i = self.combo.findData(current if current is not None else "")
+        self.combo.setCurrentIndex(max(0, i))
+        self.browse = QPushButton(T("其他…"))
+        self.browse.setToolTip(T("选印厂给的 .icc / .icm 色彩配置文件"))
+        self.browse.clicked.connect(self.pick)
+        lay.addWidget(self.combo, 1)
+        lay.addWidget(self.browse)
+
+    def pick(self):
+        p, _ = QFileDialog.getOpenFileName(self, T("选择 CMYK 色彩配置文件"), "", T("ICC 色彩配置 (*.icc *.icm)"))
+        if not p:
+            return
+        try:
+            desc = prepress.load_profile(p).description()
+        except ValueError as e:
+            QMessageBox.warning(self, APP, str(e))
+            return
+        i = self.combo.findData(p)
+        if i < 0:
+            self.combo.addItem("CMYK · " + desc, p)
+            i = self.combo.count() - 1
+        self.combo.setCurrentIndex(i)
+
+    def path(self):
+        return self.combo.currentData() or ""
+
+
+def gamut_html(doc, profile_path):
+    """Rich text: colours that visibly change in CMYK, screen swatch -> print swatch."""
+    if not profile_path:
+        return ""
+    try:
+        cs = prepress.load_profile(profile_path)
+    except ValueError as e:
+        return str(e)
+    bad = prepress.gamut_check(doc, cs)
+    if not bad:
+        return T("所有颜色都在这个印刷色域里，转 CMYK 后基本不变。")
+    rows = []
+    for hx, back, de, cm, names in bad[:8]:
+        rows.append('<font color="%s">&#9608;&#9608;</font>&#8594;<font color="%s">&#9608;&#9608;</font> %s · ΔE %.0f · '
+                    'C%d M%d Y%d K%d · %s' % (hx, back, hx, de, cm[0], cm[1], cm[2], cm[3], T("、").join(sorted(set(names))[:3])))
+    more = (T("（还有 %d 个）") % (len(bad) - 8)) if len(bad) > 8 else ""
+    return T("这些颜色转 CMYK 后会变（左 = 屏幕，右 = 印出来大致的样子，ΔE 越大变得越多）：") + "<br>" + "<br>".join(rows) + more
+
+
 class ExportDialog(QDialog):
     def __init__(self, parent, kind, doc, last):
         super().__init__(parent)
-        self.setWindowTitle(T("导出 ") + kind.upper())
+        self.setWindowTitle(T("导出 CMYK PDF") if kind == "cmyk" else T("导出 ") + kind.upper())
         f = QFormLayout(self)
         f.addRow(QLabel(T("成品尺寸：%.2f × %.2f mm（在 文件 → 文档设置 里改）") % (doc["width"], doc["height"])))
         self.dpi = QSpinBox()
@@ -860,14 +925,24 @@ class ExportDialog(QDialog):
         self.skip_tr.setEnabled(self.under.isChecked())
         if kind == "png":
             f.addRow(T("分辨率 DPI"), self.dpi)
-        if kind in ("png", "pdf"):
+        self.profile = None
+        if kind == "cmyk":
+            self.profile = ProfileBox(self, last.get("profile") or "")
+            self.gamut = WrapLabel("")
+            self.gamut.setTextFormat(Qt.RichText)
+            f.addRow(T("印刷色彩配置"), self.profile)
+            f.addRow(self.gamut)
+            self.profile.combo.currentIndexChanged.connect(lambda *_: self.gamut.setText(gamut_html(doc, self.profile.path())))
+            self.gamut.setText(gamut_html(doc, self.profile.path()) if self.profile.path() else
+                               T("这台电脑上没找到 CMYK 色彩配置文件，请点“其他…”选印厂给的 .icc 文件。"))
+        if kind in ("png", "pdf", "cmyk"):
             f.addRow(T("出血"), self.bleed)
         f.addRow(self.mirror)
-        if kind in ("png", "pdf"):
+        if kind in ("png", "pdf", "cmyk"):
             f.addRow(self.under)
             f.addRow(T("白墨内缩"), self.choke)
             f.addRow(self.skip_tr)
-            if kind == "pdf":
+            if kind in ("pdf", "cmyk"):
                 f.addRow(WrapLabel(T("白底 PDF 用 White 专色（印厂 RIP 直接认作白墨版）")))
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.accepted.connect(self.accept)
@@ -875,8 +950,17 @@ class ExportDialog(QDialog):
         f.addRow(bb)
 
     def values(self):
-        return {"dpi": self.dpi.value(), "bleed": self.bleed.value(), "mirror": self.mirror.isChecked(),
-                "under": self.under.isChecked(), "choke": self.choke.value(), "skip_translucent": self.skip_tr.isChecked()}
+        o = {"dpi": self.dpi.value(), "bleed": self.bleed.value(), "mirror": self.mirror.isChecked(),
+             "under": self.under.isChecked(), "choke": self.choke.value(), "skip_translucent": self.skip_tr.isChecked()}
+        if self.profile is not None:
+            o["profile"] = self.profile.path()
+        return o
+
+    def accept(self):
+        if self.profile is not None and not self.profile.path():
+            QMessageBox.warning(self, APP, T("请先选一个 CMYK 色彩配置文件（问印厂要，或用 Japan Color 2001 Coated）。"))
+            return
+        super().accept()
 
 
 class SheetDialog(QDialog):
@@ -902,8 +986,10 @@ class SheetDialog(QDialog):
         self.choke.setValue(last.get("choke", 0.03))
         self.skip_tr = QCheckBox(T("不透明度低于 50% 的形状下面不铺白墨"))
         self.skip_tr.setChecked(last.get("skip_translucent", True))
+        self.profile = ProfileBox(self, last.get("cmyk_profile", ""), allow_rgb=True)
         f.addRow(T("大小档（%，逗号隔开）"), self.scales)
         f.addRow(T("每档几对"), self.pairs)
+        f.addRow(T("彩色版"), self.profile)
         f.addRow(self.mirror)
         f.addRow(T("白墨内缩"), self.choke)
         f.addRow(self.skip_tr)
@@ -923,7 +1009,7 @@ class SheetDialog(QDialog):
                 sc.append(v)
         return {"scales": ", ".join("%g" % v for v in sc) or "100", "scale_list": sc or [100.0], "pairs": self.pairs.value(),
                 "other_mirrored": self.mirror.isChecked(), "choke": self.choke.value(),
-                "skip_translucent": self.skip_tr.isChecked()}
+                "skip_translucent": self.skip_tr.isChecked(), "cmyk_profile": self.profile.path()}
 
 
 class PreflightDialog(QDialog):
@@ -1144,6 +1230,7 @@ class MainWindow(QMainWindow):
         ex = f.addMenu(T("导出"))
         self._act(ex, T("导出为 PNG 图片…"), lambda: self.export("png"), "Ctrl+Shift+E")
         self._act(ex, T("导出为 PDF（矢量，真实尺寸）…"), lambda: self.export("pdf"))
+        self._act(ex, T("导出为 CMYK PDF（印刷四色，按 ICC 色彩配置转换）…"), lambda: self.export("cmyk"))
         self._act(ex, T("导出为 SVG（纯净矢量）…"), lambda: self.export("svg"))
         self._act(ex, T("导出为 Illustrator .ai（需本机装 Illustrator）…"), lambda: self.export("ai"))
         self._act(ex, T("导出 Illustrator 脚本 .jsx…"), lambda: self.export("jsx"))
@@ -3608,17 +3695,21 @@ class MainWindow(QMainWindow):
     def export(self, kind):
         self.end_pen()
         self.live_end()
-        dlg = ExportDialog(self, kind, self.doc, self.export_opts)
+        last = dict(self.export_opts, profile=self.prefs.get("cmyk_profile", "") or "")
+        dlg = ExportDialog(self, kind, self.doc, last)
         if dlg.exec() != QDialog.Accepted:
             return
         o = dlg.values()
-        self.export_opts = o
-        self.prefs.set_json("export_opts", o)
+        if "profile" in o:
+            self.prefs.set("cmyk_profile", o["profile"])
+        self.export_opts = {k: v for k, v in o.items() if k != "profile"}
+        self.prefs.set_json("export_opts", self.export_opts)
         base = os.path.splitext(self.path)[0] if self.path else os.path.join(self.prefs.last_dir(), T("眼贴"))
         filt = {"png": T("PNG 图片 (*.png)"), "pdf": "PDF (*.pdf)", "svg": "SVG (*.svg)", "ai": "Illustrator (*.ai)",
-                "jsx": T("Illustrator 脚本 (*.jsx)")}[kind]
-        suffix = T("_导出") if kind == "svg" else ""
-        p, _ = QFileDialog.getSaveFileName(self, T("导出"), base + suffix + "." + kind, filt)
+                "jsx": T("Illustrator 脚本 (*.jsx)"), "cmyk": "PDF (*.pdf)"}[kind]
+        suffix = {"svg": T("_导出"), "cmyk": "_CMYK"}.get(kind, "")
+        ext = "pdf" if kind == "cmyk" else kind
+        p, _ = QFileDialog.getSaveFileName(self, T("导出"), base + suffix + "." + ext, filt)
         if not p:
             return
         self.prefs.remember_dir(p)
@@ -3663,7 +3754,7 @@ class MainWindow(QMainWindow):
             QApplication.setOverrideCursor(Qt.WaitCursor)
             title = os.path.splitext(os.path.basename(self.path))[0] if self.path else ""
             n = prepress.export_sheet(self.doc, p, wp, o["scale_list"], o["pairs"], o["other_mirrored"], o["choke"],
-                                      o["skip_translucent"], title)
+                                      o["skip_translucent"], title, o.get("cmyk_profile") or None)
         except Exception as e:
             QMessageBox.warning(self, APP, T("导出失败：%s") % e)
             return
@@ -3682,6 +3773,12 @@ class MainWindow(QMainWindow):
                 done.append(stem + T("_白底.png"))
         elif kind == "pdf":
             prepress.export_color_pdf(self.doc, p, mirror=o["mirror"], bleed=o["bleed"])
+            if o["under"]:
+                prepress.export_white_pdf(self.doc, stem + T("_白底.pdf"), mirror=o["mirror"], bleed=o["bleed"],
+                                          choke_mm=o.get("choke", 0.03), skip_translucent=o.get("skip_translucent", True))
+                done.append(stem + T("_白底.pdf"))
+        elif kind == "cmyk":
+            prepress.export_cmyk_pdf(self.doc, p, o["profile"], mirror=o["mirror"], bleed=o["bleed"])
             if o["under"]:
                 prepress.export_white_pdf(self.doc, stem + T("_白底.pdf"), mirror=o["mirror"], bleed=o["bleed"],
                                           choke_mm=o.get("choke", 0.03), skip_translucent=o.get("skip_translucent", True))

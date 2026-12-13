@@ -21,7 +21,7 @@ colour them with fills, gradients and strokes, then export at real size (mm) to 
 - **Crash-safe**: auto-saves every minute and offers recovery on the next start after an abnormal exit; remembers window layout, folders and export options, with "Recent files"
 - **Three interface languages**: Simplified Chinese / English / Japanese, following the system language; switch under View → Language
 - **Save as SVG**: ordinary vector files that Illustrator and browsers open directly, and that this program can open and keep editing
-- **Ready for the printer**: preflight (marks lines under 0.10 mm, white ink too thin to print, hairline gaps, crumbs that come off in water); the white plate is choked 0.03 mm and written as a White spot-colour PDF; one-click A4 trial sheet (95/100/105 %, left/right pairs, 20 mm ruler)
+- **Ready for the printer**: preflight (marks lines under 0.10 mm, white ink too thin to print, hairline gaps, crumbs that come off in water); the white plate is choked 0.03 mm and written as a White spot-colour PDF; one-click A4 trial sheet (95/100/105 %, left/right pairs, 20 mm ruler); CMYK PDF/X-4 export through an ICC profile (Japan Color, FOGRA…) with a list of colours that will shift
 - **Export**: PNG (DPI, bleed, mirror, white underlayer), PDF (vector, real size), clean SVG, Illustrator script .jsx;
   with Illustrator installed it can generate .ai directly (layers, gradient positions, clipping and hidden items are kept; tested in Illustrator 2026)
 

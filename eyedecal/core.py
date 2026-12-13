@@ -246,10 +246,12 @@ def qtransform(m):
 
 
 # ================================================================ rendering
-def fill_brush(f):
+def fill_brush(f, cmap=None):
+    """cmap: optional colour converter (e.g. sRGB -> CMYK for a print PDF); default QColor."""
+    C = cmap or QColor
     t = f.get("type")
     if t == "solid":
-        return QBrush(QColor(f["color"]))
+        return QBrush(C(f["color"]))
     if t in ("linear", "radial"):
         v = f["vector"]
         if t == "linear":
@@ -257,24 +259,24 @@ def fill_brush(f):
         else:
             g = QRadialGradient(QPointF(*v[0]), max(1e-6, math.hypot(v[1][0] - v[0][0], v[1][1] - v[0][1])))
         for pos, col in f["stops"]:
-            g.setColorAt(max(0.0, min(1.0, pos / 100.0)), QColor(col))
+            g.setColorAt(max(0.0, min(1.0, pos / 100.0)), C(col))
         return QBrush(g)
     return QBrush(Qt.NoBrush)
 
 
-def stroke_pen(st):
+def stroke_pen(st, cmap=None):
     if not st or st.get("width", 0) <= 0:
         return QPen(Qt.NoPen)
-    pen = QPen(QColor(st["color"]), st["width"])
+    pen = QPen((cmap or QColor)(st["color"]), st["width"])
     pen.setCapStyle({"round": Qt.RoundCap, "square": Qt.SquareCap}.get(st.get("cap"), Qt.FlatCap))
     pen.setJoinStyle({"round": Qt.RoundJoin, "bevel": Qt.BevelJoin}.get(st.get("join"), Qt.MiterJoin))
     return pen
 
 
-def draw_shape(painter, s, opacity):
+def draw_shape(painter, s, opacity, cmap=None):
     painter.setOpacity(opacity)
-    br = fill_brush(s["fill"])
-    pen = stroke_pen(s.get("stroke"))
+    br = fill_brush(s["fill"], cmap)
+    pen = stroke_pen(s.get("stroke"), cmap)
     for qp in sub_qpaths(s):                 # each sub-path is its own object, like Illustrator paths
         if br.style() != Qt.NoBrush:
             painter.setPen(Qt.NoPen)
@@ -294,7 +296,7 @@ def clip_path_of(doc, L):
     return shape_qpath(cs) if cs else None
 
 
-def render(doc, painter, skip_ids=()):
+def render(doc, painter, skip_ids=(), cmap=None):
     painter.setRenderHint(QPainter.Antialiasing, True)
     base = painter.opacity()
     for L in doc["layers"]:
@@ -308,7 +310,7 @@ def render(doc, painter, skip_ids=()):
         for s in L["shapes"]:
             if not s.get("visible", True) or s["id"] in skip_ids:
                 continue
-            draw_shape(painter, s, base * lo * s.get("opacity", 100.0) / 100.0)
+            draw_shape(painter, s, base * lo * s.get("opacity", 100.0) / 100.0, cmap)
         painter.restore()
     painter.setOpacity(base)
 

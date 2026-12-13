@@ -208,6 +208,46 @@ def test_prepress():
     print("prepress ok", d)
 
 
+def test_cmyk():
+    """CMYK PDF/X-4: converted with the ICC profile (embedded as output intent), white stays ink-free, same page as the
+    white plate; the gamut check finds the colours that change; an RGB profile is refused."""
+    import re
+    from eyedecal import prepress
+    prof = prepress.cmyk_profiles()
+    if not prof:
+        print("SKIP cmyk: no CMYK profile installed")
+        return
+    names = [d for d, _ in prof]
+    path = dict(prof).get("Japan Color 2001 Coated", prof[0][1])
+    cs = prepress.load_profile(path)
+    m = prepress.cmyk_mapper(cs)
+    w = m("#ffffff")
+    assert (w.cyanF(), w.magentaF(), w.yellowF(), w.blackF()) == (0, 0, 0, 0), w
+    k = m("#000000")
+    assert k.blackF() > 0.7 and k.cyanF() > 0.5, (k.cyanF(), k.blackF())   # rich black
+    try:
+        prepress.load_profile(os.path.join(prepress.PROFILE_DIRS[0], "sRGB Color Space Profile.icm"))
+        raise AssertionError("RGB profile accepted")
+    except ValueError:
+        pass
+    doc = core.load_template("lagoon")
+    bad = prepress.gamut_check(doc, cs)
+    assert bad and bad[0][2] > 6 and all(b[2] >= 6 for b in bad), bad[:2]
+    d = tempfile.mkdtemp(prefix="eyedecal_cmyk_")
+    prepress.export_cmyk_pdf(doc, os.path.join(d, "c.pdf"), path)
+    prepress.export_white_pdf(doc, os.path.join(d, "w.pdf"))
+    t = open(os.path.join(d, "c.pdf"), "rb").read()
+    assert b"/OutputIntent" in t and b"GTS_PDFX" in t, "no PDF/X output intent"
+    box = lambda b: re.search(rb"/MediaBox\s*\[\s*([\d.\s]+)\]", b).group(1).split()
+    assert [float(v) for v in box(t)] == [float(v) for v in box(open(os.path.join(d, "w.pdf"), "rb").read())]
+    import zlib
+    streams = b"".join(zlib.decompress(x) for x in re.findall(rb"stream\r?\n(.*?)endstream", t, re.S) if x[:1] == b"x")
+    assert b"cmyk cs" in streams, "colours not written as CMYK"
+    n = prepress.export_sheet(doc, os.path.join(d, "s.pdf"), os.path.join(d, "sw.pdf"), cmyk_profile=path)
+    assert n == 18 and b"GTS_PDFX" in open(os.path.join(d, "s.pdf"), "rb").read()
+    print("cmyk ok", names[:3], d)
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

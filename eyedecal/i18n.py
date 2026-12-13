@@ -494,4 +494,32 @@ TEXTS = {
         "Thin lines cannot carry white ink anyway; draw the shapes thicker or lower the white choke if you need white.",
         "白版が空です：すべてのシェイプが %.2f mm より細く（縮小後に何も残らない）、白押さえファイルは空白になります。"
         "細い線にはもともと白インクが乗りません。白が必要ならシェイプを太くするか「白インクの縮小」を小さくしてください。"),
+    # ---- CMYK export (v2.6.1)
+    "ICC 色彩配置 (*.icc *.icm)": ("ICC colour profiles (*.icc *.icm)", "ICC カラープロファイル (*.icc *.icm)"),
+    "RGB（印厂自己转色）": ("RGB (printer converts)", "RGB（変換は印刷所）"),
+    "、": (", ", "、"),
+    "其他…": ("Other…", "その他…"),
+    "印刷色彩配置": ("Print colour profile", "印刷用プロファイル"),
+    "导出 CMYK PDF": ("Export CMYK PDF", "CMYK PDF を書き出し"),
+    "导出为 CMYK PDF（印刷四色，按 ICC 色彩配置转换）…": ("Export as CMYK PDF (process colours, converted with an ICC profile)…",
+                                               "CMYK PDF で書き出し（プロセス 4 色、ICC プロファイルで変換）…"),
+    "彩色版": ("Colour plate", "カラー版"),
+    "所有颜色都在这个印刷色域里，转 CMYK 后基本不变。": ("Every colour is inside this printing gamut and barely changes in CMYK.",
+                                       "すべての色がこの印刷色域内にあり、CMYK にしてもほぼ変わりません。"),
+    "打不开色彩配置文件：%s": ("Cannot open the colour profile: %s", "カラープロファイルを開けません：%s"),
+    "请先选一个 CMYK 色彩配置文件（问印厂要，或用 Japan Color 2001 Coated）。": (
+        "Choose a CMYK colour profile first (ask the printer, or use Japan Color 2001 Coated).",
+        "先に CMYK カラープロファイルを選んでください（印刷所に確認するか、Japan Color 2001 Coated を使用）。"),
+    "这不是可用的 CMYK 色彩配置文件（ICC v2/v4 印刷配置，如 Japan Color 2001 Coated）：%s": (
+        "This is not a usable CMYK colour profile (an ICC v2/v4 print profile such as Japan Color 2001 Coated): %s",
+        "使用できる CMYK カラープロファイルではありません（Japan Color 2001 Coated などの ICC v2/v4 印刷用）：%s"),
+    "这些颜色转 CMYK 后会变（左 = 屏幕，右 = 印出来大致的样子，ΔE 越大变得越多）：": (
+        "These colours change in CMYK (left = screen, right = roughly how it prints; the bigger ΔE, the bigger the change):",
+        "次の色は CMYK で変わります（左＝画面、右＝印刷のおおよその見え方。ΔE が大きいほど変化が大きい）："),
+    "这台电脑上没找到 CMYK 色彩配置文件，请点“其他…”选印厂给的 .icc 文件。": (
+        "No CMYK colour profile was found on this computer; click \"Other…\" and choose the .icc file from your printer.",
+        "このコンピューターに CMYK カラープロファイルが見つかりません。「その他…」で印刷所の .icc ファイルを選んでください。"),
+    "选印厂给的 .icc / .icm 色彩配置文件": ("Choose the .icc / .icm profile your printer gave you", "印刷所の .icc / .icm プロファイルを選択"),
+    "选择 CMYK 色彩配置文件": ("Choose a CMYK colour profile", "CMYK カラープロファイルを選択"),
+    "（还有 %d 个）": (" (%d more)", "（ほか %d 色）"),
 }

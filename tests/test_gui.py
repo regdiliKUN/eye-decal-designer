@@ -497,6 +497,19 @@ try:
     w.export_sheet()
     check(os.path.exists(sheet) and os.path.exists(os.path.join(out, "整版_White专色.pdf")), "A4 sheet: colour + White PDFs")
     check("试贴整版" in w.st_tip.text(), "A4 sheet: status says done (%s)" % w.st_tip.text()[:40])
+    from eyedecal import prepress as _pp
+    if _pp.cmyk_profiles():
+        ed = gui.ExportDialog(w, "cmyk", w.doc, {})
+        prof = ed.values()["profile"]
+        check(bool(prof) and "白墨内缩" in [ed.layout().labelForField(ed.choke).text()][0], "CMYK dialog: profile chosen + white options")
+        check(ed.gamut.text() != "", "CMYK dialog: gamut note shown (%s)" % ed.gamut.text()[:30])
+        done = w.do_export("cmyk", os.path.join(out, "c_CMYK.pdf"), dict(ed.values(), under=True))
+        check(len(done) == 2 and b"GTS_PDFX" in open(done[0], "rb").read() and b"/Separation /White" in open(done[1], "rb").read(),
+              "CMYK export: PDF/X + White plate")
+        save_target.update(path=os.path.join(out, "整版C.pdf"), filter="PDF (*.pdf)")
+        AutoSheet.values = lambda self: dict(real_sd.values(self), cmyk_profile=prof)
+        w.export_sheet()
+        check(b"GTS_PDFX" in open(os.path.join(out, "整版C.pdf"), "rb").read(), "A4 sheet in CMYK")
     w.show_preflight()
     check(shown and all(k in ("ok", "warn", "info", "error") for k, _ in shown[0]), "preflight dialog runs: %s" % shown[:1])
 finally:

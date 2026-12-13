@@ -7,6 +7,8 @@ import time
 
 from edtest import mm, W, shapes, WORK, OUT
 
+PROF = r"C:\eyedecal\ref\JapanColor2001Coated.icc"     # the guest Windows has no usable CMYK profile: pick this file
+
 TAG = "v26"
 SETTINGS = {"continueOnError": True, "maxSeconds": 600}
 _RID_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".v26_rid")
@@ -19,6 +21,8 @@ def _names(rid):
     g["WPDF"] = WORK + r"\v26_" + rid + "_白底.pdf"
     g["SHEET"] = WORK + r"\v26s_" + rid + ".pdf"
     g["WSHEET"] = WORK + r"\v26s_" + rid + "_White专色.pdf"
+    g["CPDF"] = WORK + r"\v26c_" + rid + ".pdf"
+    g["CWPDF"] = WORK + r"\v26c_" + rid + "_白底.pdf"
 
 
 _names(open(_RID_FILE).read().strip() if os.path.exists(_RID_FILE) else "000000")
@@ -67,6 +71,12 @@ def ops():
         {"op": "click", "at": W("dlg:确定"), "after": 300}, *native(PDF, 3500), st("pdf_done"),
         # ---- the dialog remembers the white options
         *export_menu("导出为 PDF（矢量，真实尺寸）…"), st("exp_dlg2"), key("ESC", after=500),
+        # ---- CMYK PDF: no profile installed in the guest -> 其他… -> pick the .icc file -> gamut note -> export
+        *export_menu("导出为 CMYK PDF（印刷四色，按 ICC 色彩配置转换）…"), st("cmyk_dlg"), {"op": "clip", "name": "cmyk"},
+        {"op": "shot", "name": "cmyk_dialog", "region": "dlg"},
+        {"op": "click", "at": W("dlg:其他…"), "after": 300}, *native(PROF, 1500), st("cmyk_prof"),
+        {"op": "shot", "name": "cmyk_dialog_profile", "region": "dlg"},
+        {"op": "click", "at": W("dlg:确定"), "after": 300}, *native(CPDF, 4000), st("cmyk_done"),
         # ---- A4 trial sheet: sizes 90,100 and 2 pairs
         *export_menu("导出试贴整版 A4（彩色 + White 专色 PDF）…"), st("sheet_dlg"), {"op": "shot", "name": "sheet_dialog", "region": "dlg"},
         {"op": "clip", "name": "sheet"},
@@ -74,8 +84,8 @@ def ops():
         {"op": "click", "at": W("dlgw:QAbstractSpinBox:0", 0.3)}, key("A", "ctrl"), {"op": "type", "text": "2"},
         {"op": "click", "at": W("dlg:确定"), "after": 300}, *native(SHEET, 6000), st("sheet_done"),
         {"op": "shot", "name": "after_sheet", "region": "window"},
-        {"op": "files", "paths": [PDF, WPDF, SHEET, WSHEET]},
-        {"op": "copyout", "paths": [PDF, WPDF, SHEET, WSHEET]},
+        {"op": "files", "paths": [PDF, WPDF, SHEET, WSHEET, CPDF, CWPDF]},
+        {"op": "copyout", "paths": [PDF, WPDF, SHEET, WSHEET, CPDF, CWPDF]},
         key("S", "ctrl", after=800), key("Q", "ctrl", after=2500), {"op": "alive"},
     ]
 
@@ -128,3 +138,19 @@ def check(r, ck):
     ck(files[WSHEET].count(b"/CS1 cs 1 scn") == 8, "white sheet has 8 decals", files[WSHEET].count(b"/CS1 cs 1 scn"))
     ck(files[WPDF].count(b"/CS1 cs 1 scn") == 1, "white PDF has the opaque ellipse only (30 % shape left out)",
        files[WPDF].count(b"/CS1 cs 1 scn"))
+    # ---- CMYK
+    cd = (g("cmyk_dlg") or {}).get("modal") or {}
+    ck(cd.get("title") == "导出 CMYK PDF", "CMYK export dialog opens", cd.get("title"))
+    c = g("clip_cmyk") or {}
+    ck(not c.get("clipped"), "CMYK dialog: no cut-off text", c.get("clipped"))
+    cp = " ".join(((g("cmyk_prof") or {}).get("modal") or {}).get("texts", []))
+    ck("没找到" not in cp and ("ΔE" in cp or "基本不变" in cp), "after picking the .icc file the gamut note is shown", cp[:200])
+    dn = g("cmyk_done")
+    ck(dn and "已导出" in dn["tip"] and "v26c_" in dn["tip"], "status bar: CMYK PDF exported", dn and dn["tip"])
+    ck(dn and (dn.get("prefs") or {}).get("cmyk_profile", "").lower().endswith("japancolor2001coated.icc"),
+       "the chosen profile is remembered", dn and (dn.get("prefs") or {}).get("cmyk_profile"))
+    cf = open(os.path.join(out, os.path.basename(CPDF)), "rb").read() if os.path.exists(os.path.join(out, os.path.basename(CPDF))) else b""
+    cw = open(os.path.join(out, os.path.basename(CWPDF)), "rb").read() if os.path.exists(os.path.join(out, os.path.basename(CWPDF))) else b""
+    ck(b"GTS_PDFX" in cf and b"/OutputIntent" in cf and "Japan Color 2001 Coated".encode("utf-16-be") in cf, "CMYK PDF is PDF/X with the profile embedded", len(cf))
+    ck(b"/Separation /White" in cw and _box(cf) == _box(cw) and _box(cf) is not None, "CMYK PDF + White plate on the same page",
+       [_box(cf), _box(cw)])

@@ -336,6 +336,7 @@ def state(win):
         "prefs": {"sample_r": getattr(win, "sample_r", None), "pick_from_ref": win.prefs.get_bool("pick_from_ref", True),
                   "scale_strokes": win.prefs.get_bool("scale_strokes", False), "recent": win.prefs.recent(),
                   "last_dir": win.prefs.get("last_dir"), "export_opts": win.prefs.get_json("export_opts", {}),
+                  "cmyk_profile": win.prefs.get("cmyk_profile", ""),
                   "autosave_exists": os.path.exists(win.autosave.svg), "geometry_saved": win.prefs.get("geometry") is not None},
         "tooltip": QToolTip.text() if QToolTip.isVisible() else None,
         "status_message": win.statusBar().currentMessage(),

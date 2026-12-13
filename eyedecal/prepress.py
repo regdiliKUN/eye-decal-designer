@@ -9,10 +9,11 @@ Rules of thumb (water-slide decal printing):
   shapes that are mostly transparent (< 50 %) get no white under them (same rule as alpha >= 128)."""
 import datetime
 import math
+import os
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
-from PySide6.QtGui import (QColor, QFont, QImage, QPageLayout, QPageSize, QPainter, QPainterPath, QPainterPathStroker,
-                           QPdfWriter, QPen, QTransform)
+from PySide6.QtGui import (QColor, QColorSpace, QFont, QImage, QPagedPaintDevice, QPageLayout, QPageSize, QPainter, QPainterPath,
+                           QPainterPathStroker, QPdfOutputIntent, QPdfWriter, QPen, QTransform)
 from PySide6.QtCore import QMarginsF
 
 from . import core
@@ -421,23 +422,31 @@ def _ruler_ticks(y0):
 
 
 def export_sheet(doc, color_path, white_path_out, scales=(95, 100, 105), pairs=3, other_mirrored=True,
-                 choke_mm=0.03, skip_translucent=True, title=""):
+                 choke_mm=0.03, skip_translucent=True, title="", cmyk_profile=None):
+    """cmyk_profile: path of a CMYK ICC profile -> the colour plate is a CMYK PDF/X-4 instead of RGB."""
     places, labels, y_end = sheet_layout(doc, scales, pairs, other_mirrored)
     ruler, rlabel = _ruler_ticks(min(A4[1] - 16.0, y_end + 6.0))
     note = "Print at 100% / actual size, no fit-to-page, no mirroring. Check the 20 mm ruler."
     head = (title or "EyeDecal") + "   " + datetime.date.today().isoformat() + "   %.2f x %.2f mm @100%%" % (
         doc["width"], doc["height"])
     # colour plate
-    pdf = QPdfWriter(color_path)
-    pdf.setPageSize(QPageSize(QPageSize.A4))
-    pdf.setPageMargins(QMarginsF(0, 0, 0, 0), QPageLayout.Millimeter)
-    pdf.setResolution(2400)
+    cmap = None
+    if cmyk_profile:
+        cs = load_profile(cmyk_profile)
+        cmap = cmyk_mapper(cs)
+        pdf = _cmyk_writer(color_path, cs, a4=True)
+        head += "   CMYK: " + cs.description()
+    else:
+        pdf = QPdfWriter(color_path)
+        pdf.setPageSize(QPageSize(QPageSize.A4))
+        pdf.setPageMargins(QMarginsF(0, 0, 0, 0), QPageLayout.Millimeter)
+        pdf.setResolution(2400)
     k = 2400 / 25.4
     p = QPainter(pdf)
     for x, y, s, m in places:
         p.save()
         p.setTransform(_place(doc, x, y, s, m) * QTransform().scale(k, k))
-        core.render(doc, p)
+        core.render(doc, p, cmap=cmap)
         p.restore()
     p.setOpacity(1.0)
     p.setTransform(QTransform().scale(k, k))
@@ -468,3 +477,153 @@ def export_sheet(doc, color_path, white_path_out, scales=(95, 100, 105), pairs=3
         wp.text_black(x, y, s)
     wp.save(white_path_out)
     return len(places)
+
+
+# ================================================================ CMYK (process colour) PDF
+PROFILE_DIRS = [os.path.join(os.environ.get("WINDIR", r"C:\Windows"), r"System32\spool\drivers\color"),
+                r"C:\Program Files (x86)\Common Files\Adobe\Color\Profiles\Recommended",
+                r"C:\Program Files (x86)\Common Files\Adobe\Color\Profiles",
+                r"C:\Program Files\Common Files\Adobe\Color\Profiles\Recommended",
+                r"C:\Program Files\Common Files\Adobe\Color\Profiles"]
+# preferred order: Japanese printers first (the usual decal shops), then Europe / US standards
+PREFERRED = ["Japan Color 2001 Coated", "Japan Color 2011 Coated", "Coated FOGRA39", "Coated GRACoL 2006",
+             "U.S. Web Coated (SWOP)", "Japan Color 2001 Uncoated"]
+
+
+def load_profile(path):
+    """CMYK ICC profile -> QColorSpace, or raise ValueError."""
+    try:
+        with open(path, "rb") as f:
+            cs = QColorSpace.fromIccProfile(f.read())
+    except OSError as e:
+        raise ValueError(T("打不开色彩配置文件：%s") % e)
+    if not cs.isValid() or cs.colorModel() != QColorSpace.ColorModel.Cmyk:
+        raise ValueError(T("这不是可用的 CMYK 色彩配置文件（ICC v2/v4 印刷配置，如 Japan Color 2001 Coated）：%s") % path)
+    return cs
+
+
+def cmyk_profiles():
+    """[(description, path)] of CMYK ICC profiles installed on this computer (Windows colour folder, Adobe)."""
+    seen, out = set(), []
+    for d in PROFILE_DIRS:
+        try:
+            names = sorted(os.listdir(d))
+        except OSError:
+            continue
+        for n in names:
+            if not n.lower().endswith((".icc", ".icm")):
+                continue
+            p = os.path.join(d, n)
+            try:
+                with open(p, "rb") as f:
+                    head = f.read(20)
+                if head[16:20] != b"CMYK":
+                    continue
+                cs = load_profile(p)
+            except (OSError, ValueError):
+                continue
+            desc = cs.description() or os.path.splitext(n)[0]
+            if desc not in seen:
+                seen.add(desc)
+                out.append((desc, p))
+    rank = {d: i for i, d in enumerate(PREFERRED)}
+    out.sort(key=lambda t: (rank.get(t[0], len(rank)), t[0].lower()))
+    return out
+
+
+def cmyk_mapper(cs):
+    """hex / QColor (sRGB) -> QColor in CMYK through the profile (perceptual), alpha kept; near-zero ink -> 0."""
+    tf = QColorSpace(QColorSpace.NamedColorSpace.SRgb).transformationToColorSpace(cs)
+    cache = {}
+
+    def m(c):
+        q = QColor(c)
+        key = q.rgba()
+        if key not in cache:
+            o = tf.map(QColor(q.red(), q.green(), q.blue()))
+            v = [0.0 if x < 0.004 else min(1.0, x) for x in (o.cyanF(), o.magentaF(), o.yellowF(), o.blackF())]
+            cache[key] = QColor.fromCmykF(v[0], v[1], v[2], v[3], q.alphaF())
+        return QColor(cache[key])
+    return m
+
+
+def _lab(q):
+    def lin(v):
+        v /= 255.0
+        return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+    r, g, b = lin(q.red()), lin(q.green()), lin(q.blue())
+    x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047
+    y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883
+
+    def f(t):
+        return t ** (1 / 3) if t > 0.008856 else 7.787 * t + 16 / 116
+    return 116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))
+
+
+def doc_colors(doc):
+    """{hex: [shape names]} of every colour the visible artwork prints."""
+    out = {}
+    for L in doc["layers"]:
+        if not L.get("visible", True):
+            continue
+        for s in L["shapes"]:
+            if not s.get("visible", True):
+                continue
+            f = s["fill"]
+            cols = [f["color"]] if f.get("type") == "solid" else [c for _, c in f.get("stops", [])]
+            if s.get("stroke") and s["stroke"].get("width", 0) > 0:
+                cols.append(s["stroke"]["color"])
+            for c in cols:
+                out.setdefault(QColor(c).name(), []).append(s["name"])
+    return out
+
+
+def gamut_check(doc, cs, limit=6.0):
+    """Colours that change visibly when printed with this CMYK profile: [(hex, printed_hex, dE, cmyk%, names)], worst first.
+    dE is CIE76 between the screen colour and the profile's own simulation of the print."""
+    m = cmyk_mapper(cs)
+    back = cs.transformationToColorSpace(QColorSpace(QColorSpace.NamedColorSpace.SRgb))
+    out = []
+    for hx, names in doc_colors(doc).items():
+        k = m(hx)
+        b = back.map(k).toRgb()
+        a1, a2 = _lab(QColor(hx)), _lab(b)
+        de = math.sqrt(sum((u - v) ** 2 for u, v in zip(a1, a2)))
+        cm = [round(v * 100) for v in (k.cyanF(), k.magentaF(), k.yellowF(), k.blackF())]
+        if de >= limit:
+            out.append((hx, b.name(), de, cm, names))
+    out.sort(key=lambda t: -t[2])
+    return out
+
+
+def _cmyk_writer(path, cs, size_pt=None, a4=False):
+    pdf = QPdfWriter(path)
+    if a4:
+        pdf.setPageSize(QPageSize(QPageSize.A4))
+    else:
+        pdf.setPageSize(QPageSize(QSize(*size_pt), "decal", QPageSize.ExactMatch))
+    pdf.setPageMargins(QMarginsF(0, 0, 0, 0), QPageLayout.Millimeter)
+    pdf.setResolution(2400)
+    pdf.setColorModel(QPdfWriter.ColorModel.CMYK)
+    pdf.setPdfVersion(QPagedPaintDevice.PdfVersion.PdfVersion_X4)
+    oi = QPdfOutputIntent()
+    oi.setOutputConditionIdentifier(cs.description() or "CMYK")
+    oi.setOutputCondition(cs.description() or "CMYK")
+    oi.setOutputProfile(cs)
+    pdf.setOutputIntent(oi)
+    pdf.setTitle("EyeDecal CMYK")
+    return pdf
+
+
+def export_cmyk_pdf(doc, path, profile_path, mirror=False, bleed=0.0):
+    """PDF/X-4, all colours converted to CMYK with the ICC profile (embedded as the output intent), same page as
+    export_color_pdf / export_white_pdf."""
+    cs = load_profile(profile_path)
+    W, H = doc["width"] + 2 * bleed, doc["height"] + 2 * bleed
+    pdf = _cmyk_writer(path, cs, page_points(W, H))
+    p = QPainter(pdf)
+    p.setTransform(core._page_transform(doc, 2400 / 25.4, bleed, mirror))
+    core.render(doc, p, cmap=cmyk_mapper(cs))
+    p.end()
+    return cs.description()
