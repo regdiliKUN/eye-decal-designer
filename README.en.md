@@ -22,6 +22,7 @@ colour them with fills, gradients and strokes, then export at real size (mm) to 
 - **Three interface languages**: Simplified Chinese / English / Japanese, following the system language; switch under View → Language
 - **Save as SVG**: ordinary vector files that Illustrator and browsers open directly, and that this program can open and keep editing
 - **Ready for the printer**: preflight (marks lines under 0.10 mm, white ink too thin to print, hairline gaps, crumbs that come off in water); the white plate is choked 0.03 mm and written as a White spot-colour PDF; one-click A4 trial sheet (95/100/105 %, left/right pairs, 20 mm ruler); CMYK PDF/X-4 export through an ICC profile (Japan Color, FOGRA…) with a list of colours that will shift
+- **Eye/brow set** (File → Eye/brow set): the viewer's left eye, right eye, left brow and right brow saved as one `.eyeset` project; import four transparent PNGs already unrolled for the face, replace one part, undo across parts, scale everything by the real head width; whole-set preflight in final millimetres per size (thin lines, choked white, small pieces that come off in water) and an A4 trial sheet for the whole set (colour PDF with the original pixels embedded losslessly + a matching White spot PDF); export a base for Photoshop review and read the notes back at their layer positions; load the same head in upright and assembly poses, see one drawing from four views, unroll it locally into four printable pieces, re-apply them on the head to check, and export a ZBrush package. See 眉眼套件使用说明.txt (Chinese)
 - **Export**: PNG (DPI, bleed, mirror, white underlayer), PDF (vector, real size), clean SVG, Illustrator script .jsx;
   with Illustrator installed it can generate .ai directly (layers, gradient positions, clipping and hidden items are kept; tested in Illustrator 2026)
 
@@ -40,6 +41,8 @@ pip install PySide6 pywin32
 python run.py
 ```
 
+The eye/brow set's unrolling and preflight also need numpy and scipy: `pip install numpy scipy`.
+
 Packaging:
 
 ```
@@ -52,6 +55,7 @@ Command-line export (no window): `眼贴设计器.exe --export <file.svg | templ
 ## Tests
 
 - `tests/test_core.py`, `tests/test_gui.py`: off-screen tests (Qt offscreen, no real mouse). Some cases use reference image paths on the author's machine; change `REF` on another machine.
+- `tests/run_all_set_tests.ps1`: runs the original off-screen tests and the eye/brow set tests in one go (`test_set_*`, `test_review`, `test_head_*`, `test_unfold`, `test_zb_delivery`). The head-model cases need the author's private sample (environment variable `EYEDECAL_CASE_DIR`) and are skipped without it.
 - `vmtest/`: a UI test framework run with a **real mouse and keyboard** in a VMware test VM (15 groups, about 1000 checks, including full workflows, all menu shortcuts, robustness stress tests and switching between the three interface languages); see `vmtest/README_agents.md`.
   The app's `eyedecal/testhook.py` is enabled only when the environment variable `EYEDECAL_TESTHOOK` is set; it is read-only and does not change documents.
 - `ai_test/run_ai_test.py`: opens the exported .ai in a local Illustrator, reads it back item by item and compares it pixel by pixel with this program's rendering.

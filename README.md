@@ -23,6 +23,7 @@ Illustrator-style pen, colour with fills, gradients and strokes, and export at r
 - **界面三语**：简体中文 / English / 日本語，默认跟随系统语言，可在 视图 → 界面语言 里切换（会记住）；英日文工具名按 Illustrator 对应版本的叫法
 - **保存为 SVG**：普通矢量图，Illustrator、浏览器都能直接打开，用本软件打开还能接着改
 - **交印厂**：印前检查（标出细于 0.10 mm 的线、印不出的白墨、发丝细缝、泡水会掉的小碎块）；白墨版按印厂习惯内缩 0.03 mm、用 White 专色 PDF；一键导出 A4 试贴整版（95/100/105%、左右眼成对、20 mm 标尺）；可导出 CMYK PDF/X-4（按 Japan Color / FOGRA 等 ICC 配置转换，提示会变色的颜色）
+- **眉眼套件**（文件 → 眉眼套件）：画面左眼、右眼、左眉、右眉四件存成一个 `.eyeset` 工程；导入已经按脸部展开的四张透明 PNG，单件替换、跨件撤销、按实物头宽统一缩放；整套印前检查（按每档最终毫米查细线、白墨内缩、泡水会掉的小点）并导出 A4 整套试印（原像素无损嵌入的彩色 PDF + 位置一致的 White 专色 PDF）；导出底图给 Photoshop 批改、按图层原位置读回意见；载入同一颗头的摆正 / 装配两个姿势，一份画稿看四个视角，局部展开生成可印的四片并贴回头模核对，导出 ZBrush 交付包。说明见 [眉眼套件使用说明.txt](眉眼套件使用说明.txt)
 - **导出**：PNG（DPI、出血、镜像、白底层）、PDF（矢量、真实尺寸）、纯净 SVG、Illustrator 脚本 .jsx；
   本机装了 Illustrator 时可直接生成 .ai（图层、渐变位置、剪切、隐藏都保留，已在 Illustrator 2026 实测）
 
@@ -41,6 +42,8 @@ pip install PySide6 pywin32
 python run.py
 ```
 
+眉眼套件的展开、印前检查还需要 numpy 和 scipy：`pip install numpy scipy`。
+
 打包：
 
 ```
@@ -53,6 +56,7 @@ python -m PyInstaller --noconfirm --windowed --name 眼贴设计器 --icon eyede
 ## 测试
 
 - `tests/test_core.py`、`tests/test_gui.py`：离屏测试（Qt offscreen，不动真实鼠标）。部分用例会用到作者本机的参考图路径，换机器需要改 `REF`。
+- `tests/run_all_set_tests.ps1`：一次跑完原有离屏测试和眉眼套件测试（`test_set_*`、`test_review`、`test_head_*`、`test_unfold`、`test_zb_delivery`）。头模相关的用例需要作者的私有样本，用环境变量 `EYEDECAL_CASE_DIR` 指定，没有时自动跳过。
 - `vmtest/`：在 VMware 测试虚拟机里用**真实鼠标键盘**跑的界面测试框架（15 组约 1000 项检查，含完整工作流、全部菜单快捷键、健壮性压力、三种界面语言切换），说明见 `vmtest/README_agents.md`。
   应用里的 `eyedecal/testhook.py` 只在设置了环境变量 `EYEDECAL_TESTHOOK` 时启用，只读状态，不改文档。
 - `ai_test/run_ai_test.py`：用本机 Illustrator 打开导出的 .ai，逐项读回并和本软件渲染逐像素对比。
