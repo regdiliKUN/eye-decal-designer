@@ -133,6 +133,8 @@ def ops():
         {"op": "type", "text": "0.5"},
         {"op": "click", "at": W("dlgw:QCheckBox:0", fx=0, dx=12)},     # mirror (indicator)
         {"op": "click", "at": W("dlgw:QCheckBox:1", fx=0, dx=12)},     # white underlay (indicator)
+        {"op": "click", "at": W("dlgw:QAbstractSpinBox:2", fx=0.3)},  # white choke -> 0 (outline-only test drawing)
+        {"op": "key", "key": "A", "mods": "ctrl"}, {"op": "type", "text": "0"},
         {"op": "shot", "name": "exp_png_dlg", "region": "dlg"},
         {"op": "click", "at": W("dlg:确定"), "after": 2000})
     native(P(n["e1"]), "export_png_native", after=3000)
@@ -591,8 +593,8 @@ def check(r, ck):
     fd = S("exp_pdf_dlg")
     md, wd = _modal(fd), _widgets(fd)
     ck(md is not None and md.get("title") == "导出 PDF", "Export > PDF opens its dialog", md)
-    ck("dlgw:QAbstractSpinBox:0" in wd and "dlgw:QAbstractSpinBox:1" not in wd and "dlgw:QCheckBox:1" in wd,
-       "PDF dialog: bleed but no DPI field; mirror + underlay", sorted(k for k in wd if k.startswith("dlgw")))
+    ck("dlgw:QAbstractSpinBox:0" in wd and "dlgw:QAbstractSpinBox:2" not in wd and "dlgw:QCheckBox:1" in wd,
+       "PDF dialog: bleed + white choke but no DPI field; mirror + underlay", sorted(k for k in wd if k.startswith("dlgw")))
     sz = _sizes(r, idx, "f_p1")
     ck((sz.get(ex["p1"]) or 0) > 0 and (sz.get(ex["p1u"]) or 0) > 0, "PDF export: PDF and remembered _白底 PDF written", sz)
     pf, pfu = _pdf(_out(r, n["p1"])), _pdf(_out(r, n["p1u"]))

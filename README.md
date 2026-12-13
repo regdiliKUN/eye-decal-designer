@@ -22,6 +22,7 @@ Illustrator-style pen, colour with fills, gradients and strokes, and export at r
 - **不怕崩溃**：每分钟自动保存，异常退出后下次打开可恢复；记住窗口布局、文件夹、导出选项，有“最近打开”
 - **界面三语**：简体中文 / English / 日本語，默认跟随系统语言，可在 视图 → 界面语言 里切换（会记住）；英日文工具名按 Illustrator 对应版本的叫法
 - **保存为 SVG**：普通矢量图，Illustrator、浏览器都能直接打开，用本软件打开还能接着改
+- **交印厂**：印前检查（标出细于 0.10 mm 的线、印不出的白墨、发丝细缝、泡水会掉的小碎块）；白墨版按印厂习惯内缩 0.03 mm、用 White 专色 PDF；一键导出 A4 试贴整版（95/100/105%、左右眼成对、20 mm 标尺）
 - **导出**：PNG（DPI、出血、镜像、白底层）、PDF（矢量、真实尺寸）、纯净 SVG、Illustrator 脚本 .jsx；
   本机装了 Illustrator 时可直接生成 .ai（图层、渐变位置、剪切、隐藏都保留，已在 Illustrator 2026 实测）
 

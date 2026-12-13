@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication
                                QSlider, QSpinBox, QStackedWidget, QTableWidget, QTableWidgetItem, QToolBar,
                                QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from . import core, i18n, icons, prefs
+from . import core, i18n, icons, prefs, prepress
 from .i18n import T
 
 APP = T("眼贴设计器")
@@ -845,6 +845,19 @@ class ExportDialog(QDialog):
         self.mirror.setChecked(last.get("mirror", False))
         self.under = QCheckBox(T("另外输出白底层（文件名加 _白底）"))
         self.under.setChecked(last.get("under", False))
+        self.choke = QDoubleSpinBox()
+        self.choke.setRange(0, 0.3)
+        self.choke.setDecimals(2)
+        self.choke.setSingleStep(0.01)
+        self.choke.setSuffix(" mm")
+        self.choke.setValue(last.get("choke", 0.03))
+        self.choke.setToolTip(T("白墨比彩色往里缩一点，套印有偏差时边上不露白（印厂常用 0.03–0.05 mm）"))
+        self.skip_tr = QCheckBox(T("不透明度低于 50% 的形状下面不铺白墨"))
+        self.skip_tr.setChecked(last.get("skip_translucent", True))
+        self.under.toggled.connect(self.choke.setEnabled)
+        self.under.toggled.connect(self.skip_tr.setEnabled)
+        self.choke.setEnabled(self.under.isChecked())
+        self.skip_tr.setEnabled(self.under.isChecked())
         if kind == "png":
             f.addRow(T("分辨率 DPI"), self.dpi)
         if kind in ("png", "pdf"):
@@ -852,6 +865,10 @@ class ExportDialog(QDialog):
         f.addRow(self.mirror)
         if kind in ("png", "pdf"):
             f.addRow(self.under)
+            f.addRow(T("白墨内缩"), self.choke)
+            f.addRow(self.skip_tr)
+            if kind == "pdf":
+                f.addRow(WrapLabel(T("白底 PDF 用 White 专色（印厂 RIP 直接认作白墨版）")))
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
@@ -859,7 +876,83 @@ class ExportDialog(QDialog):
 
     def values(self):
         return {"dpi": self.dpi.value(), "bleed": self.bleed.value(), "mirror": self.mirror.isChecked(),
-                "under": self.under.isChecked()}
+                "under": self.under.isChecked(), "choke": self.choke.value(), "skip_translucent": self.skip_tr.isChecked()}
+
+
+class SheetDialog(QDialog):
+    """A4 trial sheet: several sizes, both eyes, ruler; colour PDF + White spot PDF."""
+
+    def __init__(self, parent, last):
+        super().__init__(parent)
+        self.setWindowTitle(T("导出试贴整版 A4"))
+        f = QFormLayout(self)
+        f.addRow(WrapLabel(T("一张 A4 上排几档大小（每档几对：这只眼 + 另一只眼），带 20 mm 标尺。同时输出彩色 PDF 和"
+                             "位置完全一致的 White 专色 PDF。打印时选“实际大小 / 100%”。")))
+        self.scales = QLineEdit(last.get("scales", "95, 100, 105"))
+        self.pairs = QSpinBox()
+        self.pairs.setRange(1, 10)
+        self.pairs.setValue(last.get("pairs", 3))
+        self.mirror = QCheckBox(T("另一只眼用水平镜像"))
+        self.mirror.setChecked(last.get("other_mirrored", True))
+        self.choke = QDoubleSpinBox()
+        self.choke.setRange(0, 0.3)
+        self.choke.setDecimals(2)
+        self.choke.setSingleStep(0.01)
+        self.choke.setSuffix(" mm")
+        self.choke.setValue(last.get("choke", 0.03))
+        self.skip_tr = QCheckBox(T("不透明度低于 50% 的形状下面不铺白墨"))
+        self.skip_tr.setChecked(last.get("skip_translucent", True))
+        f.addRow(T("大小档（%，逗号隔开）"), self.scales)
+        f.addRow(T("每档几对"), self.pairs)
+        f.addRow(self.mirror)
+        f.addRow(T("白墨内缩"), self.choke)
+        f.addRow(self.skip_tr)
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        f.addRow(bb)
+
+    def values(self):
+        sc = []
+        for t in self.scales.text().replace("，", ",").replace("%", "").split(","):
+            try:
+                v = float(t)
+            except ValueError:
+                continue
+            if 10 <= v <= 400:
+                sc.append(v)
+        return {"scales": ", ".join("%g" % v for v in sc) or "100", "scale_list": sc or [100.0], "pairs": self.pairs.value(),
+                "other_mirrored": self.mirror.isChecked(), "choke": self.choke.value(),
+                "skip_translucent": self.skip_tr.isChecked()}
+
+
+class PreflightDialog(QDialog):
+    """Prepress check: list of findings and the artwork with the problem areas marked."""
+
+    def __init__(self, parent, doc, choke_mm, skip_tr):
+        super().__init__(parent)
+        self.setWindowTitle(T("印前检查"))
+        items, marks = prepress.preflight(doc, choke_mm, skip_tr)
+        self.items = items
+        lay = QVBoxLayout(self)
+        icon = {"error": "⛔", "warn": "⚠", "info": "ℹ", "ok": "✔"}
+        txt = "\n".join("%s %s" % (icon.get(k, ""), t) for k, t in items)
+        lab = WrapLabel(txt)
+        lab.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        lay.addWidget(lab)
+        lay.addWidget(WrapLabel(T("标准：彩色线条 ≥ 0.10 mm，白墨 ≥ 0.15 mm，独立小块 ≥ 0.02 mm²。"
+                                  "红 = 彩色太细，蓝 = 白墨太细，黄 = 细缝，橙圈 = 小碎块。")))
+        if marks:
+            img = prepress.preview_image(doc, marks, 60.0)
+            pic = QLabel()
+            pic.setPixmap(QPixmap.fromImage(img))
+            sc = QScrollArea()
+            sc.setWidget(pic)
+            sc.setMinimumSize(min(img.width() + 20, 900), min(img.height() + 20, 560))
+            lay.addWidget(sc)
+        bb = QDialogButtonBox(QDialogButtonBox.Ok)
+        bb.accepted.connect(self.accept)
+        lay.addWidget(bb)
 
 
 # ======================================================================= main window
@@ -1054,6 +1147,9 @@ class MainWindow(QMainWindow):
         self._act(ex, T("导出为 SVG（纯净矢量）…"), lambda: self.export("svg"))
         self._act(ex, T("导出为 Illustrator .ai（需本机装 Illustrator）…"), lambda: self.export("ai"))
         self._act(ex, T("导出 Illustrator 脚本 .jsx…"), lambda: self.export("jsx"))
+        ex.addSeparator()
+        self._act(ex, T("导出试贴整版 A4（彩色 + White 专色 PDF）…"), self.export_sheet)
+        self._act(f, T("印前检查…（细线、碎块、白墨）"), self.show_preflight, "Ctrl+Shift+K")
         f.addSeparator()
         self._act(f, T("文档设置（画板尺寸）…"), self.doc_settings)
         f.addSeparator()
@@ -3531,7 +3627,49 @@ class MainWindow(QMainWindow):
         except Exception as e:
             QMessageBox.warning(self, APP, T("导出失败：%s") % e)
             return
-        self.st_tip.setText(T("已导出：") + T("；").join(done))
+        self.st_tip.setText(T("已导出：") + T("；").join(done) + self.preflight_note(o))
+
+    def preflight_note(self, o):
+        try:
+            items, _ = prepress.preflight(self.doc, o.get("choke", 0.03), o.get("skip_translucent", True))
+        except Exception:
+            return ""
+        n = sum(1 for k, _ in items if k in ("warn", "error"))
+        return (T("　印前检查：%d 条警告（文件 → 印前检查 看位置）") % n) if n else ""
+
+    def show_preflight(self):
+        self.end_pen()
+        self.live_end()
+        o = self.export_opts
+        PreflightDialog(self, self.doc, o.get("choke", 0.03), o.get("skip_translucent", True)).exec()
+
+    def export_sheet(self):
+        self.end_pen()
+        self.live_end()
+        last = self.prefs.get_json("sheet_opts", {}) or {}
+        dlg = SheetDialog(self, last)
+        if dlg.exec() != QDialog.Accepted:
+            return
+        o = dlg.values()
+        self.prefs.set_json("sheet_opts", {k: v for k, v in o.items() if k != "scale_list"})
+        base = os.path.splitext(self.path)[0] if self.path else os.path.join(self.prefs.last_dir(), T("眼贴"))
+        p, _ = QFileDialog.getSaveFileName(self, T("导出"), base + T("_试贴整版") + ".pdf", "PDF (*.pdf)")
+        if not p:
+            return
+        self.prefs.remember_dir(p)
+        stem = os.path.splitext(p)[0]
+        wp = stem + T("_White专色") + ".pdf"
+        try:
+            QApplication.setOverrideCursor(Qt.WaitCursor)
+            title = os.path.splitext(os.path.basename(self.path))[0] if self.path else ""
+            n = prepress.export_sheet(self.doc, p, wp, o["scale_list"], o["pairs"], o["other_mirrored"], o["choke"],
+                                      o["skip_translucent"], title)
+        except Exception as e:
+            QMessageBox.warning(self, APP, T("导出失败：%s") % e)
+            return
+        finally:
+            QApplication.restoreOverrideCursor()
+        self.st_tip.setText(T("已导出试贴整版（%d 个眼贴）：") % n + p + T("；") + wp)
 
     def do_export(self, kind, p, o):
         stem = os.path.splitext(p)[0]
@@ -3539,12 +3677,14 @@ class MainWindow(QMainWindow):
         if kind == "png":
             core.export_png(self.doc, p, dpi=o["dpi"], mirror=o["mirror"], bleed=o["bleed"])
             if o["under"]:
-                core.export_png(self.doc, stem + T("_白底.png"), dpi=o["dpi"], mirror=o["mirror"], underlay=True, bleed=o["bleed"])
+                prepress.export_white_png(self.doc, stem + T("_白底.png"), dpi=o["dpi"], mirror=o["mirror"], bleed=o["bleed"],
+                                          choke_mm=o.get("choke", 0.03), skip_translucent=o.get("skip_translucent", True))
                 done.append(stem + T("_白底.png"))
         elif kind == "pdf":
-            core.export_pdf(self.doc, p, mirror=o["mirror"], bleed=o["bleed"])
+            prepress.export_color_pdf(self.doc, p, mirror=o["mirror"], bleed=o["bleed"])
             if o["under"]:
-                core.export_pdf(self.doc, stem + T("_白底.pdf"), mirror=o["mirror"], underlay=True, bleed=o["bleed"])
+                prepress.export_white_pdf(self.doc, stem + T("_白底.pdf"), mirror=o["mirror"], bleed=o["bleed"],
+                                          choke_mm=o.get("choke", 0.03), skip_translucent=o.get("skip_translucent", True))
                 done.append(stem + T("_白底.pdf"))
         elif kind == "svg":
             core.export_svg(self.doc, p, mirror=o["mirror"])
@@ -3610,7 +3750,8 @@ class MainWindow(QMainWindow):
                   T("方向键微移 0.01 mm，Shift+方向键 0.1 mm；Ctrl+] / Ctrl+[ 前移/后移一层；Esc 取消选择"),
                   T("Ctrl+0 适合窗口；Ctrl+1 实际大小；滚轮缩放，Shift+滚轮左右滚动；空格或中键拖动画面"),
                   T("视图 → 轮廓模式（Ctrl+Shift+Y）/ 图稿半透明：描摹时不挡参考图"),
-                  T("Ctrl+S 保存为 SVG（普通矢量图，可再编辑）；另存为可直接选 PNG / PDF；文件 → 导出 还有 SVG / AI")]
+                  T("Ctrl+S 保存为 SVG（普通矢量图，可再编辑）；另存为可直接选 PNG / PDF；文件 → 导出 还有 SVG / AI"),
+                  T("Ctrl+Shift+K 印前检查（细线、碎块、细缝）；文件 → 导出 → 试贴整版 A4（彩色 + White 专色 PDF，95/100/105%）")]
         HelpDialog(self, T("工具和快捷键"), "\n".join(lines)).exec()
 
 
@@ -3676,8 +3817,12 @@ def main():
         w = MainWindow()
         w.doc = core.load_template()
         done = w.do_export("png", out, {"dpi": 1200, "bleed": 0, "mirror": False, "under": False})
-        core.save(w.doc, os.path.splitext(out)[0] + ".svg")
-        print("selftest ok", done)
+        stem = os.path.splitext(out)[0]
+        core.save(w.doc, stem + ".svg")
+        items, _ = prepress.preflight(w.doc)
+        prepress.export_white_pdf(w.doc, stem + "_white.pdf")
+        n = prepress.export_sheet(w.doc, stem + "_sheet.pdf", stem + "_sheet_white.pdf")
+        print("selftest ok", done, "preflight", [k for k, _ in items], "sheet", n)
         sys.exit(0)
     app = QApplication(sys.argv)
     app.setApplicationName(APP)

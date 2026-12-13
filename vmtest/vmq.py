@@ -10,7 +10,7 @@ import subprocess
 import sys
 import time
 
-SHARE = r"I:\VMShare\ZBTest"
+SHARE = os.environ.get("ED_VMSHARE", r"I:\VMShare\ZBTest")   # another clone: set ED_VMSHARE
 JOBS = os.path.join(SHARE, "jobs")
 RES = os.path.join(SHARE, "results")
 AP = os.path.join(SHARE, "aipen")

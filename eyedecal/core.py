@@ -313,6 +313,18 @@ def render(doc, painter, skip_ids=()):
     painter.setOpacity(base)
 
 
+def flatten(path, per_mm=400.0):
+    """Curves -> fine polylines (0.0025 mm). Qt's boolean operations (united / subtracted / intersected) flatten
+    curves themselves far too coarsely at millimetre scale - an ellipse comes back as an octagon - so flatten first."""
+    out = QPainterPath()
+    out.setFillRule(path.fillRule())
+    inv = QTransform.fromScale(1.0 / per_mm, 1.0 / per_mm)
+    for poly in path.toSubpathPolygons(QTransform.fromScale(per_mm, per_mm)):
+        out.addPolygon(inv.map(poly))
+        out.closeSubpath()
+    return out
+
+
 def silhouette(doc):
     total = QPainterPath()
     total.setFillRule(Qt.WindingFill)
@@ -325,14 +337,17 @@ def silhouette(doc):
                 continue
             a = QPainterPath()
             if s["fill"].get("type") != "none":
-                a = shape_qpath(s)
+                for qp in sub_qpaths(s):                  # each sub-path is painted on its own (see draw_shape)
+                    a.addPath(flatten(qp))
             so = stroke_outline(s)
             if not so.isEmpty():
-                a = a.united(so)
+                a.addPath(flatten(so))
+            a.setFillRule(Qt.WindingFill)
+            a = a.simplified()
             if cp is not None:
-                a = a.intersected(cp)
-            total = total.united(a)
-    return total
+                a = a.intersected(flatten(cp))
+            total.addPath(a)
+    return total.simplified()
 
 
 def _page_transform(doc, scale, bleed, mirror):

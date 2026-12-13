@@ -38,3 +38,10 @@ ai_test/grad_test.py
 .robust_rid
 vmtest/close_ai.ps1
 .v24_rid
+# local backups / real-use runs on the owner's own decal files
+_旧版备份/
+tests/_real_use*/
+tests/real_use_lan.py
+tests/_*.pdf
+.v26_rid
+眼贴质量评判_*.md

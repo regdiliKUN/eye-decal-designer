@@ -16,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import vmq  # noqa: E402
 
-SHARE = r"I:\VMShare\ZBTest\eyedecal"
+SHARE = os.path.join(vmq.SHARE, "eyedecal")
 PLANS = os.path.join(SHARE, "plans")
 OUT = os.path.join(SHARE, "out")
 PKG = os.path.join(SHARE, "app")

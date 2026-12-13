@@ -427,4 +427,71 @@ TEXTS = {
     "Illustrator 没有响应（%s）。请把 Illustrator 关掉，或在它里面关掉弹出的对话框后再导出一次。":
         ("Illustrator is not responding (%s). Close Illustrator, or close any dialog open in it, then export again.",
          "Illustrator が応答しません（%s）。Illustrator を終了するか、表示中のダイアログを閉じてからもう一度書き出してください。"),
+    # ---- prepress.py / preflight, A4 trial sheet, White plate
+    "_White专色": ("_White-spot", "_White特色"),
+    "_试贴整版": ("_trial-sheet", "_試し貼りシート"),
+    "“%s”不透明度低于 50%%，下面不铺白墨（印出来是透明色，透出模型底色）。": (
+        "\u201c%s\u201d is below 50%% opacity: no white ink under it (it prints as a transparent tint over the model).",
+        "「%s」は不透明度 50%% 未満のため下に白インクを敷きません（透明色で印刷され、下地の色が透けます）。"),
+    "“%s”有一部分在画板外，导出时会被裁掉。": ("Part of \u201c%s\u201d is outside the artboard and will be cut off on export.",
+                                    "「%s」の一部がアートボードの外にあり、書き出し時に切れます。"),
+    "“%s”的描边只有 %.3f mm，细于 %.2f mm，印出来容易断。": (
+        "The stroke of \u201c%s\u201d is only %.3f mm, thinner than %.2f mm; it may print broken.",
+        "「%s」の線幅は %.3f mm で %.2f mm より細く、印刷でかすれやすいです。"),
+    "\u3000印前检查：%d 条警告（文件 → 印前检查 看位置）": ("  Preflight: %d warnings (File > Preflight shows where)",
+                                              "　プリフライト：警告 %d 件（ファイル → プリフライト で位置を確認）"),
+    "一张 A4 上排几档大小（每档几对：这只眼 + 另一只眼），带 20 mm 标尺。同时输出彩色 PDF 和位置完全一致的 White 专色 PDF。打印时选“实际大小 / 100%”。": (
+        "Lays out several sizes on one A4 page (each size: some pairs of this eye + the other eye) with a 20 mm ruler. "
+        "Writes a colour PDF and a White spot-colour PDF in exactly the same positions. Print at \"Actual size / 100%\".",
+        "A4 1 枚に複数のサイズを並べます（各サイズ数ペア：この目＋もう片方の目）。20 mm スケール付き。カラー PDF と、"
+        "位置が完全に一致する White 特色 PDF を同時に書き出します。印刷は「実際のサイズ / 100%」で。"),
+    "不透明度低于 50% 的形状下面不铺白墨": ("No white ink under shapes below 50% opacity", "不透明度 50% 未満のシェイプの下には白インクを敷かない"),
+    "印前检查": ("Preflight", "プリフライト"),
+    "印前检查…（细线、碎块、白墨）": ("Preflight… (thin lines, crumbs, white ink)", "プリフライト…（細線・小片・白インク）"),
+    "另一只眼用水平镜像": ("Other eye = horizontal mirror", "もう片方の目は左右反転"),
+    "大小档（%，逗号隔开）": ("Sizes (%, comma separated)", "サイズ（%、カンマ区切り）"),
+    "导出试贴整版 A4": ("Export A4 trial sheet", "A4 試し貼りシートを書き出し"),
+    "导出试贴整版 A4（彩色 + White 专色 PDF）…": ("Export A4 trial sheet (colour + White spot PDF)…",
+                                       "A4 試し貼りシートを書き出し（カラー＋White 特色 PDF）…"),
+    "已导出试贴整版（%d 个眼贴）：": ("Exported the trial sheet (%d decals): ", "試し貼りシートを書き出しました（デカール %d 個）："),
+    "有 %.3f mm² 的彩色线条细于 %.2f mm（预览里标红），印刷容易断线或缺墨。": (
+        "%.3f mm² of colour is thinner than %.2f mm (red in the preview); it may print broken or faint.",
+        "%.3f mm² のカラーが %.2f mm より細く（プレビューの赤）、途切れたりかすれたりしやすいです。"),
+    "有 %.3f mm² 的白墨细于 %.2f mm（预览里标蓝），这些地方白墨大多印不出来，颜色会偏透。": (
+        "%.3f mm² of white ink is thinner than %.2f mm (blue in the preview); white rarely prints there, so the colour looks see-through.",
+        "%.3f mm² の白インクが %.2f mm より細く（プレビューの青）、白がほぼ乗らないため色が透けます。"),
+    "有 %d 个独立小碎块面积小于 %.2f mm²（预览里画橙圈），泡水揭膜时容易掉。": (
+        "%d separate crumbs are smaller than %.2f mm² (orange circles); they tend to come off when the decal is soaked.",
+        "%d 個の独立した小片が %.2f mm² 未満です（オレンジの円）。水に浸けて剥がすときに取れやすいです。"),
+    "标准：彩色线条 ≥ 0.10 mm，白墨 ≥ 0.15 mm，独立小块 ≥ 0.02 mm²。红 = 彩色太细，蓝 = 白墨太细，黄 = 细缝，橙圈 = 小碎块。": (
+        "Limits: colour lines ≥ 0.10 mm, white ink ≥ 0.15 mm, separate pieces ≥ 0.02 mm². Red = colour too thin, "
+        "blue = white too thin, yellow = narrow gaps, orange circle = crumbs.",
+        "基準：カラーの線 ≥ 0.10 mm、白インク ≥ 0.15 mm、独立した小片 ≥ 0.02 mm²。赤＝カラーが細い、青＝白が細い、"
+        "黄＝狭いすき間、オレンジの円＝小片。"),
+    "每档几对": ("Pairs per size", "サイズごとのペア数"),
+    "没有发现问题。": ("No problems found.", "問題は見つかりませんでした。"),
+    "画板上没有可见的形状，导出会是空白。": ("There are no visible shapes on the artboard; the export would be blank.",
+                                "アートボードに表示中のシェイプがないため、書き出しは空白になります。"),
+    "白墨内缩": ("White choke", "白インクの縮小"),
+    "白墨比彩色往里缩一点，套印有偏差时边上不露白（印厂常用 0.03–0.05 mm）": (
+        "Shrinks the white a little inside the colour so slight misregistration shows no white rim (printers use 0.03–0.05 mm)",
+        "白をカラーより少し内側に縮め、見当ずれで縁に白が出ないようにします（印刷所では 0.03〜0.05 mm が一般的）"),
+    "白墨没有内缩，套印稍有偏差就会在边上露白边（建议 0.03–0.05 mm）。": (
+        "The white is not choked: any misregistration shows a white rim (0.03–0.05 mm recommended).",
+        "白インクが縮小されていないため、少しの見当ずれで縁に白が出ます（0.03〜0.05 mm 推奨）。"),
+    "白底 PDF 用 White 专色（印厂 RIP 直接认作白墨版）": ("The white PDF uses the spot colour \"White\" (the printer's RIP takes it as the white plate)",
+                                           "白版 PDF は特色「White」を使用（印刷所の RIP がそのまま白版として扱います）"),
+    "形状之间有极窄的缝（窄于 0.03 mm，共 %.3f mm²，预览里标黄），印出来是白线或糊成一片。让上面的形状盖过下面一点。": (
+        "There are gaps narrower than 0.03 mm between shapes (%.3f mm², yellow in the preview); they print as white lines or "
+        "fill in. Let the upper shape overlap the lower one a little.",
+        "シェイプ間に 0.03 mm より狭いすき間があります（計 %.3f mm²、プレビューの黄）。白い線になるか潰れます。"
+        "上のシェイプを下に少し重ねてください。"),
+    "Ctrl+Shift+K 印前检查（细线、碎块、细缝）；文件 → 导出 → 试贴整版 A4（彩色 + White 专色 PDF，95/100/105%）": (
+        "Ctrl+Shift+K preflight (thin lines, crumbs, gaps); File > Export > A4 trial sheet (colour + White spot PDF, 95/100/105%)",
+        "Ctrl+Shift+K プリフライト（細線・小片・すき間）；ファイル → 書き出し → A4 試し貼りシート（カラー＋White 特色 PDF、95/100/105%）"),
+    "白墨版是空的：所有形状都比 %.2f mm 还细（内缩后没剩下），白底文件会是空白。细线下面本来就铺不上白墨；要白底就把形状画粗，或把“白墨内缩”调小。": (
+        "The white plate is empty: every shape is thinner than %.2f mm (nothing is left after the choke), so the white file will be blank. "
+        "Thin lines cannot carry white ink anyway; draw the shapes thicker or lower the white choke if you need white.",
+        "白版が空です：すべてのシェイプが %.2f mm より細く（縮小後に何も残らない）、白押さえファイルは空白になります。"
+        "細い線にはもともと白インクが乗りません。白が必要ならシェイプを太くするか「白インクの縮小」を小さくしてください。"),
 }

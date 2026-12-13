@@ -462,6 +462,45 @@ finally:
 for k in ("png", "pdf", "svg", "jsx"):
     done = w.do_export(k, os.path.join(out, "e." + k), {"dpi": 600, "bleed": 0.3, "mirror": True, "under": True})
     check(all(os.path.getsize(x) > 200 for x in done), "export %s -> %d file(s)" % (k, len(done)))
+check(b"/Separation /White" in open(os.path.join(out, "e_白底.pdf"), "rb").read(), "white PDF is a /White spot plate")
+
+# ---------------------------------------------------------------- v2.6: prepress (export options, A4 sheet, preflight)
+dlg = gui.ExportDialog(w, "pdf", w.doc, {"under": False, "choke": 0.05})
+check(not dlg.choke.isEnabled() and abs(dlg.choke.value() - 0.05) < 1e-9, "export dialog: choke remembered, off without white")
+dlg.under.setChecked(True)
+v = dlg.values()
+check(dlg.choke.isEnabled() and v["choke"] == 0.05 and v["skip_translucent"], "export dialog: choke on with white")
+sd = gui.SheetDialog(w, {})
+sd.scales.setText("90，100%, abc, 110")
+check(sd.values()["scale_list"] == [90.0, 100.0, 110.0], "sheet dialog parses sizes: %s" % sd.values()["scale_list"])
+real_fd, real_sd, real_pd = gui.QFileDialog, gui.SheetDialog, gui.PreflightDialog
+
+
+class AutoSheet(gui.SheetDialog):
+    def exec(self):
+        return gui.QDialog.Accepted
+
+
+shown = []
+
+
+class AutoPF(gui.PreflightDialog):
+    def exec(self):
+        shown.append(self.items)
+        return 0
+
+
+gui.QFileDialog, gui.SheetDialog, gui.PreflightDialog = FakeFD, AutoSheet, AutoPF
+try:
+    sheet = os.path.join(out, "整版.pdf")
+    save_target.update(path=sheet, filter="PDF (*.pdf)")
+    w.export_sheet()
+    check(os.path.exists(sheet) and os.path.exists(os.path.join(out, "整版_White专色.pdf")), "A4 sheet: colour + White PDFs")
+    check("试贴整版" in w.st_tip.text(), "A4 sheet: status says done (%s)" % w.st_tip.text()[:40])
+    w.show_preflight()
+    check(shown and all(k in ("ok", "warn", "info", "error") for k, _ in shown[0]), "preflight dialog runs: %s" % shown[:1])
+finally:
+    gui.QFileDialog, gui.SheetDialog, gui.PreflightDialog = real_fd, real_sd, real_pd
 
 # ---------------------------------------------------------------- fixes from the VM run (v2.2)
 w.deselect()

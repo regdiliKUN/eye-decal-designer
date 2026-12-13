@@ -10,6 +10,12 @@ stroke:{color,width,cap,join}|None, opacity(0-100), visible, locked}`.
 The app runs inside the ZBTest VM (Windows 10, 200% scaling, Chinese UI). Tests send REAL OS input (SendInput) from
 `I:\VMShare\ZBTest\eyedecal\edrun.ps1`. The app's hook only READS state and widget positions; never use it to edit.
 
+## Which VM
+Default share `I:\VMShare\ZBTest`. To use another clone (its guest share is still named ZBTest), set
+`ED_VMSHARE=I:\VMShare\ZBTest_GF` (for example) before edtest.py / run_all.py, and run `python -X utf8 edtest.py deploy` once
+on a fresh clone (copies the app, references and runner to C:\eyedecal). Copy `EdIn.cs`, `edrun.ps1`, `dropsrc.ps1`, `ref\`
+into `<share>\eyedecal\` first.
+
 ## Writing a scenario
 Create `I:\claude code\eye_decal\vmtest\scenarios\<name>.py`:
 ```python
@@ -24,7 +30,7 @@ Run (only the agent that owns the VM step may do this). Shell commands are limit
 `cd "I:\claude code\eye_decal\vmtest" && python -X utf8 edtest.py start <module>` (returns at once), then
 `python -X utf8 edtest.py collect <module> 540` (Bash timeout 600000) - repeat collect while it prints STILL RUNNING.
 collect prints PASS/FAIL lines and writes `I:\VMShare\ZBTest\eyedecal\out\<TAG>\report.json`, `log.json`,
-`state_<name>.json`, screenshots `<name>.png`. Module names: smoke, pen, direct, selectbox (TAG "select"), refs, color, layers, files, gaps, v23, keys, robust, workflow, v24, i18n (interface languages zh/en/ja). `python -X utf8 run_all.py <modules...>` runs several serially. `readme_shots.py` renders docs/screenshot.en.png / .ja.png.
+`state_<name>.json`, screenshots `<name>.png`. Module names: smoke, pen, direct, selectbox (TAG "select"), refs, color, layers, files, gaps, v23, keys, robust, workflow, v24, v26 (preflight, white-ink export options, A4 trial sheet), i18n (interface languages zh/en/ja). `python -X utf8 run_all.py <modules...>` runs several serially. `readme_shots.py` renders docs/screenshot.en.png / .ja.png.
 The guest screen is 3634x1857 physical (1817x929 logical, 200%); the app starts maximized.
 
 ### Targets

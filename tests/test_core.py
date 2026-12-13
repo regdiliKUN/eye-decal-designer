@@ -12,6 +12,7 @@ os.environ.setdefault("EYEDECAL_LANG", "zh")      # assertions below match the C
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import numpy as np
+from PySide6.QtCore import QPointF
 from PySide6.QtGui import QGuiApplication, QImage, QTransform
 
 from eyedecal import core
@@ -132,6 +133,79 @@ def test_language_detection():
             else:
                 os.environ[k] = v
     print("language detection ok")
+
+
+def _alpha(path):
+    img = QImage(path).convertToFormat(QImage.Format_RGBA8888)
+    a = np.frombuffer(img.constBits(), np.uint8, img.sizeInBytes()).reshape(img.height(), img.bytesPerLine())
+    return a[:, :img.width() * 4].reshape(img.height(), img.width(), 4)[:, :, 3].copy()   # copy while img is alive
+
+
+def test_prepress():
+    """White plate is choked inside the colour, is a real /Separation /White PDF on the same page as the colour PDF,
+    the A4 sheet plates match, and the preflight finds thin strokes, crumbs, seams and translucent shapes."""
+    import re
+    from scipy import ndimage
+    from eyedecal import prepress
+    d = tempfile.mkdtemp(prefix="eyedecal_pp_")
+    doc = core.load_template("lagoon")
+    # 1) choke: white inside colour, rim about the choke width
+    prepress.export_white_png(doc, os.path.join(d, "w.png"), dpi=2400, choke_mm=0.05)
+    core.export_png(doc, os.path.join(d, "c.png"), dpi=2400)
+    w, c = _alpha(os.path.join(d, "w.png")) >= 128, _alpha(os.path.join(d, "c.png")) >= 128
+    assert w.shape == c.shape
+    assert (w & ~c).sum() == 0, (w & ~c).sum()                        # no white outside the colour
+    # white edge to colour edge (median: some white edges lie deep inside, under shapes below 50 % opacity)
+    rim = np.median(ndimage.distance_transform_edt(c)[w & ~ndimage.binary_erosion(w)]) * 25.4 / 2400
+    assert 0.04 < rim < 0.07, rim
+    # 2) White spot PDF, same page as the colour PDF (whole points, rounded up)
+    prepress.export_color_pdf(doc, os.path.join(d, "c.pdf"))
+    prepress.export_white_pdf(doc, os.path.join(d, "w.pdf"))
+    box = lambda p: re.search(rb"/MediaBox\s*\[\s*([\d.\s]+)\]", open(p, "rb").read()).group(1).split()
+    bc, bw = box(os.path.join(d, "c.pdf")), box(os.path.join(d, "w.pdf"))
+    assert [float(v) for v in bc] == [float(v) for v in bw], (bc, bw)
+    assert float(bc[2]) >= doc["width"] * 72 / 25.4 - 1e-6 and float(bc[3]) >= doc["height"] * 72 / 25.4 - 1e-6
+    t = open(os.path.join(d, "w.pdf"), "rb").read()
+    assert b"/Separation /White" in t and b" scn" in t
+    # 3) A4 sheet: both plates A4 (Qt's 595 x 842), 3 sizes x 3 pairs x 2 eyes
+    n = prepress.export_sheet(doc, os.path.join(d, "s.pdf"), os.path.join(d, "sw.pdf"))
+    assert n == 18, n
+    assert [float(v) for v in box(os.path.join(d, "s.pdf"))] == [float(v) for v in box(os.path.join(d, "sw.pdf"))] == [0, 0, 595, 842]
+    assert open(os.path.join(d, "sw.pdf"), "rb").read().count(b"/CS1 cs 1 scn") == 18
+    # 4) preflight
+    doc = core.new_doc(20, 10)
+    L = doc["layers"][0]
+
+    def rect(x, y, w_, h_, **kw):
+        s = core.new_shape(doc, "path", fill=core.solid(kw.get("color", "#204080")), stroke=kw.get("stroke"))
+        s["paths"] = [{"closed": True, "nodes": [[x, y] * 3, [x + w_, y] * 3, [x + w_, y + h_] * 3, [x, y + h_] * 3]}]
+        s.update({k: v for k, v in kw.items() if k == "opacity"})
+        L["shapes"].append(s)
+        return s
+    rect(2, 2, 6, 4)
+    items, _ = prepress.preflight(doc)
+    assert [k for k, _ in items] == ["ok"], items
+    rect(8.0, 2, 3, 4, color="#806020")                    # abuts the first: no gap
+    rect(11.015, 2, 3, 4)                                   # 0.015 mm gap -> seam
+    rect(15, 3, 0.05, 2)                                    # 0.05 mm wide bar -> thin colour
+    rect(17, 8, 0.1, 0.1)                                   # 0.01 mm2 -> crumb
+    s = rect(2, 7, 4, 2, opacity=30)                        # translucent -> no white
+    s["stroke"] = {"color": "#000000", "width": 0.03, "cap": "round", "join": "round"}
+    items, marks = prepress.preflight(doc)
+    text = " ".join(t for _, t in items)
+    assert "极窄的缝" in text and "彩色线条细于" in text and "碎块" in text and "不铺白墨" in text and "描边只有" in text, items
+    assert len(marks["crumbs"]) == 1, marks["crumbs"]
+    thin_only = core.new_doc(10, 6)
+    s2 = core.new_shape(thin_only, "ellipse", fill={"type": "none"}, stroke={"color": "#000000", "width": 0.03, "cap": "round", "join": "round"})
+    s2["ellipse"] = [5, 3, 3, 2]
+    thin_only["layers"][0]["shapes"].append(s2)
+    assert any("白墨版是空的" in t for _, t in prepress.preflight(thin_only)[0])
+    img = prepress.preview_image(doc, marks)
+    assert img.width() == 1200
+    # translucent shape: no white under it
+    wp = prepress.white_path(doc)
+    assert not wp.contains(QPointF(4, 8)) and wp.contains(QPointF(4, 4))
+    print("prepress ok", d)
 
 
 if __name__ == "__main__":
