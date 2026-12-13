@@ -11,6 +11,17 @@ import time
 from PySide6.QtCore import QSettings
 
 
+def profile():
+    """Folder name under %APPDATA% / %LOCALAPPDATA%. A preview build ships eyedecal/profile.json naming its own
+    profile, so it never shares recent files, autosave or recovery with the installed program."""
+    try:
+        from . import core
+        with open(core.resource("profile.json"), encoding="utf-8") as f:
+            return json.load(f).get("profile") or "EyeDecal"
+    except (OSError, ValueError):
+        return "EyeDecal"
+
+
 def _hook():
     return os.environ.get("EYEDECAL_TESTHOOK")
 
@@ -19,14 +30,14 @@ def settings_path():
     if _hook():
         return os.path.join(_hook(), "settings.ini")
     base = os.environ.get("APPDATA") or os.path.expanduser("~")
-    return os.path.join(base, "EyeDecal", "settings.ini")
+    return os.path.join(base, profile(), "settings.ini")
 
 
 def autosave_dir():
     if _hook():
         return os.path.join(_hook(), "autosave")
     base = os.environ.get("LOCALAPPDATA") or os.environ.get("APPDATA") or os.path.expanduser("~")
-    return os.path.join(base, "EyeDecal", "autosave")
+    return os.path.join(base, profile(), "autosave")
 
 
 def autosave_interval_ms():

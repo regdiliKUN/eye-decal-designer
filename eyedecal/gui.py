@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication
                                QSlider, QSpinBox, QStackedWidget, QTableWidget, QTableWidgetItem, QToolBar,
                                QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from . import core, i18n, icons, prefs, prepress
+from . import core, i18n, icons, prefs, prepress, set_ui
 from .i18n import T
 
 APP = T("眼贴设计器")
@@ -1049,6 +1049,7 @@ class MainWindow(QMainWindow):
         self.doc = core.new_doc()
         self.path = None
         self.dirty = False
+        self.setc = None             # eye/brow set controller while a set is open (set_ui.SetController)
         self.sel = []
         self.sel_ref = None
         self._edit_id = None
@@ -1125,6 +1126,9 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------ autosave / recovery / recent files
     def autosave_tick(self):
+        if self.setc is not None:
+            self.setc.autosave_tick()
+            return
         if not self.dirty or self.pen_id is not None or self._depth:
             return
         try:
@@ -1135,6 +1139,8 @@ class MainWindow(QMainWindow):
 
     def offer_recovery(self):
         """At start-up: an autosave left by an instance that did not exit normally can be restored."""
+        if set_ui.offer_recovery(self):
+            return True
         orphans = self.autosave.orphans()
         if not orphans:
             return False
@@ -1227,6 +1233,17 @@ class MainWindow(QMainWindow):
         self._act(f, T("另存为…（SVG / PNG / PDF）"), lambda: self.save_doc(True), "Ctrl+Shift+S")
         f.addSeparator()
         self._act(f, T("导入参考图…（可多选：立绘、模型照片）"), self.import_reference, "Ctrl+I")
+        sm = f.addMenu(T("眉眼套件"))
+        self._act(sm, T("新建眉眼套件"), lambda: set_ui.new_set(self))
+        self._act(sm, T("导入已展开的四片…"), lambda: set_ui.import_flat(self))
+        self._act(sm, T("打开套件…"), self.open_set_dialog)
+        self._act(sm, T("把当前单稿复制为套件中的一件…"), lambda: set_ui.copy_doc_into_set(self))
+        sm.addSeparator()
+        self._act(sm, T("套件印前检查…"), lambda: self.setc and set_ui.SetPreflightDialog(self.setc).exec())
+        self._act(sm, T("导出整套试印（彩色 + White 专色）…"), lambda: self.setc and set_ui.export_dialog(self.setc))
+        sm.addSeparator()
+        self._act(sm, T("关闭套件"), lambda: set_ui.close_set(self))
+        self.set_menu = sm
         ex = f.addMenu(T("导出"))
         self._act(ex, T("导出为 PNG 图片…"), lambda: self.export("png"), "Ctrl+Shift+E")
         self._act(ex, T("导出为 PDF（矢量，真实尺寸）…"), lambda: self.export("pdf"))
@@ -1639,11 +1656,19 @@ class MainWindow(QMainWindow):
             return
         self._depth -= 1
         if self._depth == 0:
+            if self.setc is not None and self.setc.view_readonly and self._snap is not None and self._snap != self.snapshot():
+                self.doc = json.loads(self._snap)          # a printed PNG part is not vector art: put it back
+                self._snap = None
+                self.after_doc_replaced_quiet()
+                self.setc.refuse_edit()
+                return
             if self._snap is not None and self._snap != self.snapshot():
                 self.undo_stack.append(self._snap)
                 self.undo_stack = self.undo_stack[-300:]
                 self.redo_stack.clear()
                 self.mark_dirty()
+                if self.setc is not None:
+                    self.setc.after_doc_commit()
             self._snap = None
 
     def discard_edit(self):
@@ -1695,6 +1720,9 @@ class MainWindow(QMainWindow):
             self.pen_cancel()
             return
         self.live_end()
+        if self.setc is not None:
+            self.setc.undo()
+            return
         if self.undo_stack:
             self.redo_stack.append(self.snapshot())
             self.doc = json.loads(self.undo_stack.pop())
@@ -1703,10 +1731,19 @@ class MainWindow(QMainWindow):
     def redo(self):
         self.end_pen()
         self.live_end()
+        if self.setc is not None:
+            self.setc.redo()
+            return
         if self.redo_stack:
             self.undo_stack.append(self.snapshot())
             self.doc = json.loads(self.redo_stack.pop())
             self.after_doc_replaced()
+
+    def after_doc_replaced_quiet(self):
+        self.pen_id = None
+        self.set_sel([])
+        self.set_edit(None)
+        self.refresh_all()
 
     def after_doc_replaced(self):
         ids = {s["id"] for _, _, s in core.iter_shapes(self.doc)}
@@ -1750,6 +1787,9 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------ refresh
     def update_title(self):
+        if self.setc is not None:
+            self.setWindowTitle(self.setc.title())
+            return
         n = os.path.basename(self.path) if self.path else T("未命名")
         self.setWindowTitle("%s%s - %s" % (n, " *" if self.dirty else "", APP))
 
@@ -3406,7 +3446,7 @@ class MainWindow(QMainWindow):
         if not md.hasUrls():
             return []
         out = [u.toLocalFile() for u in md.urls() if u.isLocalFile()]
-        return [p for p in out if os.path.splitext(p)[1].lower() in self.IMAGE_EXT + (".svg", ".json")]
+        return [p for p in out if os.path.splitext(p)[1].lower() in self.IMAGE_EXT + (".svg", ".json", ".eyeset")]
 
     def dragEnterEvent(self, e):
         if self.dropped_files(e):
@@ -3429,6 +3469,11 @@ class MainWindow(QMainWindow):
     def handle_dropped(self, paths):
         self.activateWindow()
         self.raise_()
+        sets = [p for p in paths if p.lower().endswith(".eyeset")]
+        if sets:
+            if self.maybe_save():
+                self.open_path(sets[0])
+            return
         # an EyeDecal design (SVG with our data, or an old .json) opens; pictures and plain SVGs become references
         designs = [p for p in paths if p.lower().endswith(".json") or (p.lower().endswith(".svg") and core.has_metadata(p))]
         refs = [p for p in paths if p not in designs]
@@ -3548,6 +3593,8 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------ files
     def maybe_save(self):
+        if self.setc is not None:
+            return self.setc.maybe_close()
         self.end_pen()
         self.live_end()
         if not self.dirty:
@@ -3560,6 +3607,8 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, e):
         if self.maybe_save():
+            if self.setc is not None:
+                self.setc.drop()
             self.prefs.set("geometry", self.saveGeometry())
             self.prefs.set("window_state", self.saveState())
             self.autosave.clear()
@@ -3577,6 +3626,8 @@ class MainWindow(QMainWindow):
         self.reset_after_open(None)
 
     def reset_after_open(self, path):
+        if self.setc is not None:          # a single design replaces the open set
+            self.setc.drop()
         self.path = path
         self.dirty = False
         self.pen_id = None
@@ -3596,12 +3647,22 @@ class MainWindow(QMainWindow):
     def open_doc(self):
         if not self.maybe_save():
             return
-        p, _ = QFileDialog.getOpenFileName(self, T("打开"), self.prefs.last_dir(), T("眼贴设计 SVG (*.svg);;旧版设计文件 (*.json);;所有文件 (*.*)"))
+        p, _ = QFileDialog.getOpenFileName(self, T("打开"), self.prefs.last_dir(), T("眼贴设计 SVG (*.svg);;眉眼套件 (*.eyeset);;旧版设计文件 (*.json);;所有文件 (*.*)"))
+        if p:
+            self.prefs.remember_dir(p)
+            self.open_path(p)
+
+    def open_set_dialog(self):
+        if not self.maybe_save():
+            return
+        p, _ = QFileDialog.getOpenFileName(self, T("打开眉眼套件"), self.prefs.last_dir(), T("眉眼套件 (*.eyeset)"))
         if p:
             self.prefs.remember_dir(p)
             self.open_path(p)
 
     def open_path(self, p):
+        if p.lower().endswith(".eyeset"):
+            return set_ui.open_set(self, p)
         if p.lower().endswith(".svg") and not core.has_metadata(p):
             if QMessageBox.question(self, APP, T("这个 SVG 不是眼贴设计器保存的，没有可编辑数据。\n要把它作为参考图导入到当前文件吗？")) == QMessageBox.Yes:
                 self.add_reference(p)
@@ -3618,6 +3679,8 @@ class MainWindow(QMainWindow):
         return True
 
     def save_doc(self, ask=False):
+        if self.setc is not None:
+            return self.setc.save(ask)
         self.end_pen()
         self.live_end()
         p = self.path
@@ -3729,12 +3792,16 @@ class MainWindow(QMainWindow):
         return (T("　印前检查：%d 条警告（文件 → 印前检查 看位置）") % n) if n else ""
 
     def show_preflight(self):
+        if self.setc is not None:
+            return set_ui.SetPreflightDialog(self.setc).exec()
         self.end_pen()
         self.live_end()
         o = self.export_opts
         PreflightDialog(self, self.doc, o.get("choke", 0.03), o.get("skip_translucent", True)).exec()
 
     def export_sheet(self):
+        if self.setc is not None:
+            return set_ui.export_dialog(self.setc)
         self.end_pen()
         self.live_end()
         last = self.prefs.get_json("sheet_opts", {}) or {}
@@ -3835,8 +3902,9 @@ class MainWindow(QMainWindow):
         from PySide6.QtCore import QProcess
         args = sys.argv[1:] if getattr(sys, "frozen", False) else sys.argv[:]
         args = [a for a in args if not os.path.exists(a) or a.endswith(".py")]
-        if self.path and os.path.exists(self.path):
-            args.append(self.path)
+        cur = self.setc.prj.path if self.setc is not None else self.path
+        if cur and os.path.exists(cur):
+            args.append(cur)
         if QProcess.startDetached(sys.executable, args):
             self.close()
 
@@ -3848,7 +3916,8 @@ class MainWindow(QMainWindow):
                   T("Ctrl+0 适合窗口；Ctrl+1 实际大小；滚轮缩放，Shift+滚轮左右滚动；空格或中键拖动画面"),
                   T("视图 → 轮廓模式（Ctrl+Shift+Y）/ 图稿半透明：描摹时不挡参考图"),
                   T("Ctrl+S 保存为 SVG（普通矢量图，可再编辑）；另存为可直接选 PNG / PDF；文件 → 导出 还有 SVG / AI"),
-                  T("Ctrl+Shift+K 印前检查（细线、碎块、细缝）；文件 → 导出 → 试贴整版 A4（彩色 + White 专色 PDF，95/100/105%）")]
+                  T("Ctrl+Shift+K 印前检查（细线、碎块、细缝）；文件 → 导出 → 试贴整版 A4（彩色 + White 专色 PDF，95/100/105%）"),
+                  T("文件 → 眉眼套件：四件（画面左眼 L、右眼 R、左眉 BL、右眉 BR）存成一个 .eyeset 工程；导入已展开的四片、单件替换、统一比例、整套试印")]
         HelpDialog(self, T("工具和快捷键"), "\n".join(lines)).exec()
 
 
@@ -3907,6 +3976,20 @@ def main():
          "ai": lambda: core.export_ai(doc, out, mirror=mirror)}[kind]()
         print("exported", out, os.path.getsize(out) if os.path.exists(out) else "MISSING")
         sys.exit(0 if os.path.exists(out) else 1)
+    if "--job" in sys.argv:
+        # background 3D job (unrolling / baking) started by the set window: 眼贴设计器.exe --job <job folder>
+        os.environ["QT_QPA_PLATFORM"] = "offscreen"
+        app = QApplication(sys.argv)
+        from . import set_jobs
+        res = set_jobs.run(sys.argv[sys.argv.index("--job") + 1])
+        sys.exit(0 if res.get("status") == "ok" else 1)
+    if "--selftest-set" in sys.argv:
+        # 眼贴设计器.exe --selftest-set <folder with four PNGs> <output folder>   (no window)
+        os.environ["QT_QPA_PLATFORM"] = "offscreen"
+        app = QApplication(sys.argv)
+        i = sys.argv.index("--selftest-set")
+        ok = set_ui.selftest_set(sys.argv[i + 1], sys.argv[i + 2])
+        sys.exit(0 if ok else 1)
     if "--selftest" in sys.argv:
         os.environ["QT_QPA_PLATFORM"] = "offscreen"
         app = QApplication(sys.argv)

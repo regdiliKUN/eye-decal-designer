@@ -353,8 +353,6 @@ TEXTS = {
     # ---- files
     "当前文件有改动，要先保存吗？": ("The current file has changes. Save them first?", "現在のファイルは変更されています。先に保存しますか？"),
     "打开": ("Open", "開く"),
-    "眼贴设计 SVG (*.svg);;旧版设计文件 (*.json);;所有文件 (*.*)": ("EyeDecal SVG (*.svg);;Old design files (*.json);;All files (*.*)",
-                                                     "アイデカール SVG (*.svg);;旧形式のデザイン (*.json);;すべてのファイル (*.*)"),
     "这个 SVG 不是眼贴设计器保存的，没有可编辑数据。\n要把它作为参考图导入到当前文件吗？": ("This SVG was not saved by EyeDecal Designer and has no editable data.\nImport it into the current file as a reference?",
                                                          "この SVG は アイデカール デザイナー で保存されたものではなく、編集データがありません。\n参考画像として現在のファイルに読み込みますか？"),
     "打开失败：%s": ("Could not open: %s", "開けませんでした：%s"),
@@ -523,3 +521,7 @@ TEXTS = {
     "选择 CMYK 色彩配置文件": ("Choose a CMYK colour profile", "CMYK カラープロファイルを選択"),
     "（还有 %d 个）": (" (%d more)", "（ほか %d 色）"),
 }
+
+# eye/brow set features (kept in their own table)
+from .i18n_set import SET_TEXTS as _SET_TEXTS  # noqa: E402
+TEXTS.update(_SET_TEXTS)
